@@ -1,8 +1,22 @@
-"""Template and URL helpers for My Edits pages."""
+"""Template and URL helpers for the map and edit history."""
 
 from django.contrib.auth import logout
 from django.shortcuts import redirect
 from django.urls import reverse
+
+
+def portal_namespace(user):
+    """Return the primary map namespace, or None for users without map access."""
+    if user.is_superuser:
+        return "system_admin"
+    role = getattr(getattr(user, "profile", None), "role", None)
+    return role if role in {"editor", "manager"} else None
+
+
+def map_url(user):
+    namespace = portal_namespace(user)
+    return reverse(f"{namespace}:map" if namespace else "landing")
+
 
 def user_is_manager(user) -> bool:
     profile = getattr(user, "profile", None)
@@ -41,19 +55,10 @@ def enforce_my_edits_access(request):
     )
 
 
-def my_edits_map_url(user) -> str:
-    if user.is_superuser:
-        return reverse("system_admin:map")
-    profile = getattr(user, "profile", None)
-    if profile and profile.role == "manager":
-        return reverse("manager:map")
-    return reverse("editor:map")
-
-
 def my_edits_page_context(user) -> dict:
     return {
         "my_edits_api_url": reverse("mapping:list_my_edit_requests"),
-        "my_edits_map_url": my_edits_map_url(user),
+        "my_edits_map_url": map_url(user),
         "my_edits_show_pending_rejected_filters": user_submissions_require_manager_review(
             user
         ),

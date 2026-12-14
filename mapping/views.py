@@ -60,7 +60,8 @@ from .riyadh_fields import (
     RIYADH_FIELDS_OMIT_FROM_TAGS,
     RIYADH_FIELDS_UI_ONLY,
     RIYADH_SIDEBAR_EXCLUSIVE_FIELD_KEYS,
-    riyadh_decimal_eq,
+    normalized_field,
+    road_attributes_match,
 )
 from .riyadh_network import (
     live_mutation_flags,
@@ -382,7 +383,6 @@ def _geometry_looks_like_wgs84(geometry):
         if not geometry or not isinstance(geometry, dict):
             return False
 
-        geom_type = geometry.get("type")
         coords = geometry.get("coordinates")
         if not coords:
             return False
@@ -1104,12 +1104,6 @@ def _apply_riyadh_road_closure_remote(riyadh_road_id_int, road_closure: int):
     road.save(using="riyadh_roads", update_fields=["road_closure"])
 
 
-def _norm_str_edit(v):
-    if v is None:
-        return ""
-    return str(v).strip()
-
-
 def _riyadh_effective_fields_when_closure_changed(fields_data, road):
     """
     Merge client fields with DB for review checks after an immediate closure write.
@@ -1149,25 +1143,10 @@ def _riyadh_effective_fields_when_closure_changed(fields_data, road):
 def _riyadh_fields_match_remote(fields_data, road) -> bool:
     """Compare editable riyadh columns to payload (after any immediate closure write)."""
     fd = fields_data or {}
-    if _norm_str_edit(fd.get("name")) != _norm_str_edit(road.name):
-        return False
-    if _norm_str_edit(fd.get("ref")) != _norm_str_edit(road.ref):
-        return False
-    if _norm_str_edit(fd.get("fclass")) != _norm_str_edit(road.fclass):
-        return False
-    if _norm_str_edit(fd.get("oneway")) != _norm_str_edit(road.oneway):
-        return False
-    if not riyadh_decimal_eq(fd.get("maxspeed"), road.maxspeed):
-        return False
-    if _norm_str_edit(fd.get("osm_id")) != _norm_str_edit(road.osm_id):
-        return False
-    if not riyadh_decimal_eq(fd.get("code"), road.code):
-        return False
-    if _norm_str_edit(fd.get("bridge")) != _norm_str_edit(road.bridge):
-        return False
-    if _norm_str_edit(fd.get("tunnel")) != _norm_str_edit(road.tunnel):
-        return False
-    if not riyadh_decimal_eq(fd.get("layer"), road.layer):
+    for key in ("name", "fclass"):
+        if normalized_field(fd.get(key)) != normalized_field(getattr(road, key)):
+            return False
+    if not road_attributes_match(fd, road):
         return False
     try:
         rc_payload = int(fd.get("road_closure") or 0)
@@ -1176,9 +1155,7 @@ def _riyadh_fields_match_remote(fields_data, road) -> bool:
     rc_payload = 1 if rc_payload == 1 else 0
     rc_db = int(getattr(road, "road_closure", 0) or 0)
     rc_db = 1 if rc_db == 1 else 0
-    if rc_payload != rc_db:
-        return False
-    return True
+    return rc_payload == rc_db
 
 
 def _riyadh_extra_fields_require_review(fields_data) -> bool:
@@ -1668,9 +1645,6 @@ def get_edit_request_details(request, request_id):
             else None
         )
 
-        fields_data = (
-            edit_request.fields_data if isinstance(edit_request.fields_data, dict) else {}
-        )
         road = None
         if edit_request.is_riyadh_road and edit_request.riyadh_road_id is not None:
             road = _resolve_riyadh_road(edit_request.riyadh_road_id)

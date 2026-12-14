@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from config.api_errors import client_message, json_detail_error
+from mapping.presentation import map_url
 
 from .access import (
     can_access_uploader_review,
@@ -28,7 +29,6 @@ from .constants import BULK_CREATE_BATCH_SIZE, TABLE_PAGE_SIZE_DEFAULT
 from .models import Feature, Layer
 from .presentation import (
     localize_detected_shapefiles,
-    post_upload_map_url,
     review_page_context,
     upload_flow_context,
 )
@@ -280,7 +280,7 @@ def validate_view(request):
     if request.method == "POST":
         try:
             new_features_data = find_new_features_against_riyadh_roads(shp_path)
-        except Exception as exc:
+        except Exception:
             logger.exception("Layer validate against road network failed")
             return render(
                 request,
@@ -323,7 +323,7 @@ def success_view(request):
         "layer_uploader/success.html",
         upload_flow_context(
             request,
-            map_url=post_upload_map_url(request.user),
+            map_url=map_url(request.user),
             auto_published=request.GET.get("auto_published") == "1",
             submitted_to_manager=request.GET.get("submitted") == "1",
         ),
@@ -426,8 +426,6 @@ def review_action_view(request, layer_id):
             feature_id=_parse_feature_id(body),
             feature_ids=_parse_feature_ids(body),
         )
-    except (ValueError, LookupError) as exc:
-        return _action_error_response(request, exc)
     except Exception as exc:
         return _action_error_response(request, exc)
 

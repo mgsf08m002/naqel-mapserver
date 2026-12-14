@@ -14,6 +14,7 @@ from django.db import connections, transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
+from mapping.presentation import user_edits_apply_immediately
 from mapping.riyadh_fclass import (
     apply_riyadh_fclass_from_feature_label,
     ensure_riyadh_fclass_in_fields,
@@ -21,7 +22,6 @@ from mapping.riyadh_fclass import (
 )
 from mapping.riyadh_network import publish_riyadh_tiles_version
 
-from .access import user_layer_uploads_apply_immediately
 from .models import Feature, Layer
 from .shapefile_properties import (
     _split_bilingual_label,
@@ -362,7 +362,7 @@ def submit_layer(layer: Layer, submitter: AbstractBaseUser) -> LayerSubmitResult
 
     _discard_unnominated_staged_features(layer)
 
-    if user_layer_uploads_apply_immediately(submitter):
+    if user_edits_apply_immediately(submitter):
         return _auto_publish_manager_self_upload(layer, nominated, submitter)
 
     return _submit_for_map_review(layer, nominated)

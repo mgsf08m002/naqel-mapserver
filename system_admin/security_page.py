@@ -60,10 +60,11 @@ def _change_own_password(request, lang: str):
     return redirect("/login/?password_changed=1")
 
 
-def render_security_page(request, audience: str, template_name: str):
+def render_security_page(request, audience: str):
     """Render the shared Security page for admin / manager / editor."""
     lang = _ui_lang(request)
     context = {
+        "page_title": t(lang, f"sec_doc_title_{audience}"),
         "security_subtitle": t(lang, _AUDIENCE_SUBTITLE_KEY[audience]),
     }
 
@@ -72,4 +73,4 @@ def render_security_page(request, audience: str, template_name: str):
         if response is not None:
             return response
 
-    return render(request, template_name, context)
+    return render(request, "mapping/security.html", context)

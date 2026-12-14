@@ -1,35 +1,11 @@
 (function () {
     'use strict';
 
-    function isAuthenticated() {
-        try {
-            if (typeof IS_AUTHENTICATED !== 'undefined') return !!IS_AUTHENTICATED;
-        } catch (e) {}
-        const mapEl = document.getElementById('map');
-        if (!mapEl) return true;
-        return mapEl.getAttribute('data-is-authenticated') !== 'false';
-    }
-
     function redirectToLogin() {
         const next = encodeURIComponent(
             window.location.pathname + window.location.search + window.location.hash
         );
         window.location.href = `/login/?next=${next}`;
-    }
-
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
     }
 
     function attachPublicTileRoadRedirect() {

@@ -367,15 +367,11 @@ if (isEditingEnabled) {
         requestAnimationFrame(apply);
     });
 })();
-let selectedFeature = null;
 window.currentlySelectedItem = null;
 window.currentlySelectedItemType = null; // 'terradraw-line'
 
 if (drawInstance) {
     drawInstance.on('select', (id) => {
-        const snapshot = drawInstance.getSnapshot();
-        const features = snapshot?.find((feature) => feature.id === id);
-        selectedFeature = JSON.stringify(features);
         window.currentlySelectedItem = id;
         window.currentlySelectedItemType = 'terradraw-line';
 
@@ -389,7 +385,7 @@ if (drawInstance) {
         }
     });
     
-    drawInstance.on('finish', (id) => {
+    drawInstance.on('finish', () => {
         window.selectedRiyadhRoad = null;
     });
 }

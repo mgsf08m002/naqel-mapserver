@@ -1,3 +1,5 @@
+import json
+
 from django.test import RequestFactory, SimpleTestCase
 
 from config.api_errors import client_message, json_api_error, json_detail_error
@@ -17,7 +19,7 @@ class ApiErrorsTests(SimpleTestCase):
             message_key="generic_error",
         )
         self.assertEqual(response.status_code, 500)
-        payload = response.json()
+        payload = json.loads(response.content)
         self.assertFalse(payload["success"])
         self.assertNotIn("psycopg", payload["message"].lower())
         self.assertNotIn("secret", payload["message"].lower())
@@ -31,7 +33,7 @@ class ApiErrorsTests(SimpleTestCase):
             exc=Exception("Traceback (most recent call last)"),
             status=500,
         )
-        payload = response.json()
+        payload = json.loads(response.content)
         self.assertEqual(payload["message"], client_message(request, "generic_error"))
         self.assertNotIn("Traceback", payload["message"])
 
@@ -44,7 +46,7 @@ class ApiErrorsTests(SimpleTestCase):
             status=500,
         )
         # Unexpected path uses message_key, not str(exc)
-        payload = response.json()
+        payload = json.loads(response.content)
         self.assertNotIn("should not appear", payload["detail"])
 
     def test_mapping_toast_key_resolves(self):
@@ -56,27 +58,26 @@ class ApiErrorsTests(SimpleTestCase):
             message_key="toast_couldnt_save",
             log=False,
         )
-        self.assertEqual(response.json()["message"], "Couldn't save. Try again.")
+        self.assertEqual(json.loads(response.content)["message"], "Couldn't save. Try again.")
 
     def test_search_unavailable_key_en_ar(self):
         req_en = self.factory.get("/")
         req_en.ui_language = "en"
         req_ar = self.factory.get("/")
         req_ar.ui_language = "ar"
-        en = json_api_error(
-            req_en,
-            status=500,
-            message_key="toast_search_unavailable",
-            log=False,
-            extra={"results": []},
-        ).json()
-        ar = json_api_error(
-            req_ar,
-            status=500,
-            message_key="toast_search_unavailable",
-            log=False,
-            extra={"results": []},
-        ).json()
+
+        def search_error(request):
+            response = json_api_error(
+                request,
+                status=500,
+                message_key="toast_search_unavailable",
+                log=False,
+                extra={"results": []},
+            )
+            return json.loads(response.content)
+
+        en = search_error(req_en)
+        ar = search_error(req_ar)
         self.assertEqual(en["message"], "Search is temporarily unavailable")
         self.assertEqual(ar["message"], "البحث غير متاح مؤقتًا")
         self.assertEqual(en["results"], [])

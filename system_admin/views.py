@@ -148,7 +148,7 @@ def map_view(request):
     if not request.user.is_superuser:
         logout(request)
         return redirect(f"{reverse('auth:login')}?session_ended=1")
-    return render(request, "system_admin/map.html")
+    return render(request, "mapping/map.html")
 
 
 @login_required(login_url='/login/')
@@ -157,7 +157,7 @@ def account_information_view(request):
     if not request.user.is_superuser:
         logout(request)
         return redirect(f"{reverse('auth:login')}?session_ended=1")
-    return render_account_page(request, 'admin', 'system_admin/account_information.html')
+    return render_account_page(request, 'admin')
 
 
 @login_required(login_url='/login/')
@@ -167,7 +167,7 @@ def security_view(request):
     if not request.user.is_superuser:
         logout(request)
         return redirect(f"{reverse('auth:login')}?session_ended=1")
-    return render_security_page(request, "admin", "system_admin/security.html")
+    return render_security_page(request, "admin")
 
 
 def _users_stat_trend(delta: int, lang: str) -> dict:
@@ -1072,4 +1072,4 @@ def my_edits_view(request):
         return denied
 
     context = my_edits_page_context(request.user)
-    return render(request, "system_admin/my_edits.html", context)
+    return render(request, "mapping/my_edits.html", context)

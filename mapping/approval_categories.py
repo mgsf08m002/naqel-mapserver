@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from .riyadh_fclass import feature_label_from_riyadh_fclass
-from .riyadh_fields import RIYADH_FIELDS_OMIT_FROM_TAGS, riyadh_decimal_eq
+from .riyadh_fields import (
+    RIYADH_FIELDS_NON_REVIEWABLE,
+    RIYADH_FIELDS_OMIT_FROM_TAGS,
+    normalized_field,
+    road_attributes_match,
+)
 
 EDIT_TYPE_DELETE = "DELETE"
 EDIT_TYPE_LAYER_UPLOAD = "Layer Upload"
@@ -43,30 +48,24 @@ EDIT_FILTER_CATEGORIES = (
 )
 
 
-def _norm(value) -> str:
-    if value is None:
-        return ""
-    return str(value).strip()
-
-
 def _detect_feature_type_change(req, road, fields_data: dict) -> bool:
-    proposed_label = _norm(req.current_feature_label)
-    original_label = _norm(fields_data.get("_original_feature_label"))
+    proposed_label = normalized_field(req.current_feature_label)
+    original_label = normalized_field(fields_data.get("_original_feature_label"))
     if not original_label and road is not None:
-        original_label = _norm(feature_label_from_riyadh_fclass(getattr(road, "fclass", None)))
+        original_label = normalized_field(feature_label_from_riyadh_fclass(getattr(road, "fclass", None)))
     if original_label != proposed_label:
         return True
     if road is not None and fields_data.get("fclass") is not None:
-        return _norm(fields_data.get("fclass")) != _norm(getattr(road, "fclass", ""))
+        return normalized_field(fields_data.get("fclass")) != normalized_field(getattr(road, "fclass", ""))
     return False
 
 
-def _detect_label_flags(req, road, fields_data: dict) -> tuple[bool, bool]:
+def _detect_label_flags(road, fields_data: dict) -> tuple[bool, bool]:
     """Return (add_label, change_label) from road name before vs after."""
-    proposed_name = _norm(fields_data.get("name"))
-    original_name = _norm(fields_data.get("_original_road_name"))
+    proposed_name = normalized_field(fields_data.get("name"))
+    original_name = normalized_field(fields_data.get("_original_road_name"))
     if not original_name and road is not None:
-        original_name = _norm(getattr(road, "name", ""))
+        original_name = normalized_field(getattr(road, "name", ""))
     if proposed_name and not original_name:
         return True, False
     if original_name and proposed_name and original_name != proposed_name:
@@ -74,36 +73,14 @@ def _detect_label_flags(req, road, fields_data: dict) -> tuple[bool, bool]:
     return False, False
 
 
-_RIYADH_REMOTE_FIELD_KEYS = frozenset(
-    {
-        "ref",
-        "oneway",
-        "maxspeed",
-        "osm_id",
-        "code",
-        "bridge",
-        "tunnel",
-        "layer",
-    }
-)
-_RIYADH_FIELDS_NON_REVIEWABLE = frozenset(
-    {
-        "gid",
-        "id",
-        "objectid",
-        "name",
-        "fclass",
-        "road_closure",
-        "shape_length",
-        UPLOAD_SHAPEFILE_FIELD_KEY,
-        "layer_id",
-    }
-)
+_SKIP_EXTRA_FIELDS = RIYADH_FIELDS_NON_REVIEWABLE | RIYADH_FIELDS_OMIT_FROM_TAGS | {
+    "shape_length", UPLOAD_SHAPEFILE_FIELD_KEY, "layer_id",
+}
 
 
 def _extra_fields_require_review(fields_data: dict) -> bool:
     for key, value in (fields_data or {}).items():
-        if key.startswith("_") or key in _RIYADH_FIELDS_NON_REVIEWABLE or key in RIYADH_FIELDS_OMIT_FROM_TAGS:
+        if key.startswith("_") or key in _SKIP_EXTRA_FIELDS:
             continue
         if value not in (None, "", [], {}):
             return True
@@ -129,27 +106,6 @@ def _tags_match_client(tags_data, fields_data: dict) -> bool:
     return tuple(canon_pairs) == tuple(client_pairs)
 
 
-def _remote_attributes_differ(fields_data: dict, road) -> bool:
-    fd = fields_data or {}
-    if _norm(fd.get("ref")) != _norm(getattr(road, "ref", "")):
-        return True
-    if _norm(fd.get("oneway")) != _norm(getattr(road, "oneway", "")):
-        return True
-    if not riyadh_decimal_eq(fd.get("maxspeed"), getattr(road, "maxspeed", None)):
-        return True
-    if _norm(fd.get("osm_id")) != _norm(getattr(road, "osm_id", "")):
-        return True
-    if not riyadh_decimal_eq(fd.get("code"), getattr(road, "code", None)):
-        return True
-    if _norm(fd.get("bridge")) != _norm(getattr(road, "bridge", "")):
-        return True
-    if _norm(fd.get("tunnel")) != _norm(getattr(road, "tunnel", "")):
-        return True
-    if not riyadh_decimal_eq(fd.get("layer"), getattr(road, "layer", None)):
-        return True
-    return False
-
-
 def _detect_geometry_change(req) -> bool:
     if bool(req.geometry_changed):
         return True
@@ -173,7 +129,7 @@ def _detect_attribute_change(req, road, fields_data: dict) -> bool:
         return True
     if road is None:
         return False
-    return _remote_attributes_differ(fields_data, road)
+    return not road_attributes_match(fields_data, road)
 
 
 def is_layer_upload_request(req) -> bool:
@@ -226,7 +182,7 @@ def classify_approval_request(req, road=None) -> dict:
 
     fields_data = req.fields_data if isinstance(req.fields_data, dict) else {}
 
-    add_label, change_label = _detect_label_flags(req, road, fields_data)
+    add_label, change_label = _detect_label_flags(road, fields_data)
     feat_changed = _detect_feature_type_change(req, road, fields_data)
     geom_changed = _detect_geometry_change(req)
     attr_changed = _detect_attribute_change(req, road, fields_data)

@@ -1,62 +1,47 @@
 #!/usr/bin/env bash
-# Production deploy for GeoTrak Maps on the VPS.
-# GitHub Actions and SSH fallback both run:
-#   cd /path/to/geotrak-maps && ./scripts/deploy.sh
-#
-# Set SKIP_GIT_PULL=1 when the caller already updated the working tree
-# (the Actions workflow pulls before invoking this script).
+# Called under the shared VPS lock after checking out the verified revision.
 set -euo pipefail
-
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
-
-COMPOSE=(docker compose -f docker-compose.prod.yml)
-
-echo "==> Deploying GeoTrak Maps from $(pwd)"
-
-if [[ "${SKIP_GIT_PULL:-}" != "1" ]]; then
-  echo "==> Fetching origin/main"
-  git fetch origin main
-  git checkout main
-  git pull --ff-only origin main
+cd "$(dirname "$0")/.."
+service=geotrak_maps
+compose=(docker compose -f docker-compose.prod.yml)
+revision=$(git rev-parse HEAD)
+echo "Deploying $revision"
+"${compose[@]}" config --quiet
+current=$("${compose[@]}" ps -q "$service")
+old_image=''
+if [[ -n "$current" ]]; then
+  old_image=$(docker inspect --format '{{.Image}}' "$current")
+  docker image tag "$old_image" geotrak-previous:latest
 fi
 
-SHA="$(git rev-parse --short HEAD)"
-echo "==> Rebuilding at ${SHA}"
-"${COMPOSE[@]}" up -d --build
-
-echo "==> Waiting for geotrak_maps"
-web_up=0
-for _ in $(seq 1 60); do
-  if "${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx geotrak_maps; then
-    web_up=1
-    break
-  fi
-  sleep 2
-done
-"${COMPOSE[@]}" ps
-if [[ "$web_up" -ne 1 ]]; then
-  echo "ERROR: service geotrak_maps is not running" >&2
-  "${COMPOSE[@]}" logs --tail=80 geotrak_maps || true
-  exit 1
+export RELEASE_IMAGE="geotrak-release:current"
+"${compose[@]}" build "$service"
+manage() {
+  "${compose[@]}" run --rm --no-deps -T --entrypoint python "$service" manage.py "$@"
+}
+manage check
+if ! manage migrate --check; then
+  # Take a fresh database snapshot before applying any pending migrations.
+  docker exec geo-postgis sh -ec 'umask 077; pg_dump -U postgres -Fc geotrak > /backups/geotrak-before-"$1".dump' sh "$revision"
 fi
 
-echo "==> Smoke check :8000"
-ok=0
-for _ in $(seq 1 30); do
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8000/ || true)"
-  if [[ "$code" != "000" && "$code" != "" ]]; then
-    echo "    HTTP ${code}"
-    ok=1
-    break
-  fi
-  sleep 2
-done
+verify() {
+  bash scripts/health.sh &&
+    "${compose[@]}" exec -T "$service" python manage.py migrate --check &&
+    "${compose[@]}" exec -T "$service" python manage.py shell -c "from django.db import connection; connection.ensure_connection()"
+}
 
-if [[ "$ok" -ne 1 ]]; then
-  echo "ERROR: GeoTrak Maps did not respond on http://127.0.0.1:8000/" >&2
-  "${COMPOSE[@]}" logs --tail=80 geotrak_maps || true
-  exit 1
+if "${compose[@]}" up -d --no-build "$service" && verify; then
+  echo "Deployed $revision"
+  exit 0
 fi
 
-echo "==> Deployed GeoTrak Maps ${SHA} OK"
+echo "Deployment failed" >&2
+if [[ -n "$old_image" ]]; then
+  echo "Restoring previous application image"
+  export RELEASE_IMAGE=geotrak-previous:latest
+  "${compose[@]}" up -d --no-build "$service"
+  verify
+  echo "Previous image restored. Review any applied migrations separately."
+fi
+exit 1

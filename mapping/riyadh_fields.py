@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from decimal import Decimal
 
 # Sidebar controls: name + closure. UI-only keys are omitted from tag rows:
 # common_name is a legacy mirror of name; multilingual_names is obsolete payload noise.
@@ -26,16 +25,8 @@ RIYADH_FIELDS_NON_REVIEWABLE = frozenset(
 def riyadh_decimal_eq(a, b) -> bool:
     """Compare numeric road attributes from client payloads vs DB decimals."""
     try:
-        if a is None or a == "":
-            fa = None
-        else:
-            fa = float(a)
-        if b is None:
-            fb = None
-        elif isinstance(b, Decimal):
-            fb = float(b)
-        else:
-            fb = float(b)
+        fa = None if a is None or a == "" else float(a)
+        fb = None if b is None else float(b)
     except (TypeError, ValueError):
         return str(a or "").strip() == str(b or "").strip()
     if fa is None and fb is None:
@@ -43,3 +34,22 @@ def riyadh_decimal_eq(a, b) -> bool:
     if fa is None or fb is None:
         return False
     return math.isclose(fa, fb, rel_tol=0, abs_tol=1e-5)
+
+
+def normalized_field(value) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def road_attributes_match(fields_data, road) -> bool:
+    """Compare road attributes shared by edit submission and approval review.
+
+    Callers check the label, road class and closure separately.
+    """
+    fields = fields_data or {}
+    for key in ("ref", "oneway", "osm_id", "bridge", "tunnel"):
+        if normalized_field(fields.get(key)) != normalized_field(getattr(road, key, None)):
+            return False
+    return all(
+        riyadh_decimal_eq(fields.get(key), getattr(road, key, None))
+        for key in ("maxspeed", "code", "layer")
+    )

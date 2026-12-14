@@ -7,14 +7,6 @@ from django.urls import reverse
 from .models import Layer
 
 
-def user_layer_uploads_apply_immediately(user) -> bool:
-    """Managers and system admins publish layer uploads live; editors require review."""
-    if user.is_superuser:
-        return True
-    profile = getattr(user, "profile", None)
-    return bool(profile and profile.role == "manager")
-
-
 def has_layer_uploader_access(user) -> bool:
     if user.is_superuser:
         return True

@@ -398,7 +398,9 @@ class UploaderWorkflowTests(TestCase):
             reverse(
                 "mapping:reject_request",
                 kwargs={"request_id": edit_request.pk},
-            )
+            ),
+            data={"no_reason": True},
+            content_type="application/json",
         )
 
         self.assertEqual(response.status_code, 200)

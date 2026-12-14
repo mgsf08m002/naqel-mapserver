@@ -446,7 +446,6 @@
         const pendingSubmitted = !!opts.pendingSubmitted;
         const closureApplied = !!opts.closureApplied;
         const roadClosure = opts.roadClosure;
-        const serverMessage = opts.serverMessage ? String(opts.serverMessage) : '';
         const pendingMeta = opts.pendingReviewMeta || {};
 
         if (autoApproved) {
@@ -629,7 +628,6 @@
                             pendingSubmitted: pendingSubmitted,
                             closureApplied: false,
                             roadClosure: 0,
-                            serverMessage: '',
                             pendingReviewMeta: {
                                 requestCategory: data.request_category || 'delete_road',
                             },
@@ -759,7 +757,6 @@
                     pendingSubmitted: pendingSubmitted,
                     closureApplied: closureApplied,
                     roadClosure: roadClosureFromServer,
-                    serverMessage: data.message || '',
                 };
                 if (pendingSubmitted) {
                     outcomeOpts.editDataForReview = editData;
@@ -830,8 +827,6 @@
     } else {
         initSaveHandler();
     }
-
-    window.handleSaveLineEdit = handleSave;
 
 })();
 

@@ -1022,7 +1022,7 @@
                 restoreFeatureSelection();
                 return payload;
             })
-            .catch(function (err) {
+            .catch(function () {
                 if (requestId !== featureListRequestId) {
                     return;
                 }

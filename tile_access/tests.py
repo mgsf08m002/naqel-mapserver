@@ -107,25 +107,25 @@ class ValidateTileRequestTests(TestCase):
             UserProfile.objects.create(user=user, role=role)
         client = Client()
         client.force_login(user)
-        return client, user
+        return client
 
     def test_editor_session_is_allowed_and_logged(self):
-        client, user = self._session_client(role="editor")
+        client = self._session_client(role="editor")
         response = self._validate("/tiles/riyadh_roads/1/2/3", client=client)
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response["X-Tile-Token-Id"], "session")
 
     def test_superuser_session_is_allowed(self):
-        client, _ = self._session_client(superuser=True)
+        client = self._session_client(superuser=True)
         self.assertEqual(self._validate("/tiles/riyadh_roads/1/2/3", client=client).status_code, 204)
 
     def test_session_without_role_is_refused(self):
-        client, _ = self._session_client(role=None)
+        client = self._session_client(role=None)
         self.assertEqual(self._validate("/tiles/riyadh_roads/1/2/3", client=client).status_code, 401)
 
     def test_token_only_layer_rejects_sessions(self):
         TileLayer.objects.filter(pk=self.roads.pk).update(allow_session_access=False)
-        client, _ = self._session_client(role="manager")
+        client = self._session_client(role="manager")
         self.assertEqual(self._validate("/tiles/riyadh_roads/1/2/3", client=client).status_code, 401)
 
     # ------------------------------------------------------------ anonymous
@@ -145,7 +145,7 @@ class ValidateTileRequestTests(TestCase):
         self.assertEqual(self._validate(f"/tiles/riyadh_roads/1/2/3?token={raw}").status_code, 403)
 
     def test_validation_does_not_touch_session_activity(self):
-        client, _ = self._session_client(role="editor")
+        client = self._session_client(role="editor")
         self._validate("/tiles/riyadh_roads/1/2/3", client=client)
         self.assertNotIn("last_seen_at", client.session)
 

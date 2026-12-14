@@ -889,9 +889,7 @@ svg[data-terra-draw] line {
 
 /* Hide TerraDraw built-in toolbar control (we use a custom toolbar instead) */
 .maplibregl-ctrl-terradraw,
-.mapboxgl-ctrl-terradraw,
-.maplibregl-ctrl-top-left .maplibregl-ctrl,
-.mapboxgl-ctrl-top-left .mapboxgl-ctrl {
+.maplibregl-ctrl-top-left .maplibregl-ctrl {
     display: none !important;
 }
 

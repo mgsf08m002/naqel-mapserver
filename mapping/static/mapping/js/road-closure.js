@@ -8,8 +8,7 @@
     var FEATURE_LABEL = 'Road Closure';
     var ICON_IMAGE_ID = 'road-closure-no-entry';
     var ICON_DEFAULT_URL = '/static/mapping/images/road-closure-no-entry.svg';
-    var imageLoadPromiseByMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
-    var legacyImageLoadPromise = null;
+    const imageLoadPromiseByMap = new WeakMap();
 
     function parsePayloadValue(raw) {
         return (
@@ -49,10 +48,7 @@
             }
         } catch (eHas) {}
 
-        var existing =
-            imageLoadPromiseByMap && imageLoadPromiseByMap.get(map)
-                ? imageLoadPromiseByMap.get(map)
-                : legacyImageLoadPromise;
+        const existing = imageLoadPromiseByMap.get(map);
         if (existing) {
             return existing;
         }
@@ -82,20 +78,12 @@
             img.src = getIconUrl();
         }).then(function (ok) {
             if (!ok) {
-                if (imageLoadPromiseByMap) {
-                    imageLoadPromiseByMap.delete(map);
-                } else {
-                    legacyImageLoadPromise = null;
-                }
+                imageLoadPromiseByMap.delete(map);
             }
             return ok;
         });
 
-        if (imageLoadPromiseByMap) {
-            imageLoadPromiseByMap.set(map, promise);
-        } else {
-            legacyImageLoadPromise = promise;
-        }
+        imageLoadPromiseByMap.set(map, promise);
         return promise;
     }
 

@@ -12,12 +12,6 @@ from .models import LineEditRequest
 
 logger = logging.getLogger(__name__)
 
-PENDING_ROAD_LOCK_MESSAGE = "This road is waiting for review"
-
-PENDING_ROAD_DELETE_LOCK_MESSAGE = "This road is waiting for review"
-
-PENDING_NEW_ROAD_LOCK_MESSAGE = "A new road on this path is waiting for review"
-
 # Same-path only: corridor around the pending line + minimum shared length fraction.
 PENDING_NEW_ROAD_CORRIDOR_M = 3.0
 PENDING_NEW_ROAD_OVERLAP_FRACTION = 0.55

@@ -14,7 +14,6 @@
     /** Road label field stays locked until the user explicitly clicks Edit. */
     let roadLabelFieldEditing = false;
 
-    let sidePanel = null;
     let sidePanelContent = null;
     let currentFeatureLabel = "Line";
 
@@ -47,21 +46,6 @@
 
     function mapLineSelection() {
         return window.MapLineSelection;
-    }
-
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
     }
 
     function showToast(message, type) {
@@ -1185,7 +1169,6 @@
                 }
             };
 
-            sidePanel = document.getElementById('editSidePanel');
             sidePanelContent = document.getElementById('sidePanelContent');
 
             initMapSidePanelChrome();

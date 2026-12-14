@@ -9,6 +9,7 @@ name: geotrak
 services:
   geotrak_maps:
     build: .
+    image: ${RELEASE_IMAGE:-geotrak-geotrak_maps}
     container_name: GeoTrak_Maps
     restart: unless-stopped
     env_file:

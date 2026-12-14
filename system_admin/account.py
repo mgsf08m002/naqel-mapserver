@@ -60,6 +60,7 @@ def account_page_context(request, audience, profile, is_editing=False, full_name
         'account_full_name': resolved_name,
         'account_email': resolved_email,
         'account_initials': (resolved_name[:1] or 'A').upper(),
+        'page_title': t(lang, f'acct_doc_title_{audience}'),
         'account_role_label': t(lang, _AUDIENCE_ROLE_KEY[audience]),
         'account_subtitle': t(lang, _AUDIENCE_SUBTITLE_KEY[audience]),
         'account_status': t(lang, 'active' if request.user.is_active else 'inactive'),
@@ -105,7 +106,7 @@ def handle_account_profile_post(request):
     return [], email_changed, full_name, email
 
 
-def render_account_page(request, audience, template_name):
+def render_account_page(request, audience):
     """Load, update, and render the Account Information page."""
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if not profile.account_creation_date:
@@ -129,7 +130,7 @@ def render_account_page(request, audience, template_name):
             messages.success(request, t(lang, 'msg_acct_profile_updated'))
             context = account_page_context(request, audience, profile)
 
-    return render(request, template_name, context)
+    return render(request, 'mapping/account_information.html', context)
 
 
 def upload_profile_image(request):
