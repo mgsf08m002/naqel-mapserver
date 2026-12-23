@@ -11,11 +11,7 @@ body.geotrak-whats-new-open {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding:
-    max(1rem, env(safe-area-inset-top, 0px))
-    max(1rem, env(safe-area-inset-right, 0px))
-    max(1rem, env(safe-area-inset-bottom, 0px))
-    max(1rem, env(safe-area-inset-left, 0px));
+  padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease;
@@ -29,8 +25,8 @@ body.geotrak-whats-new-open {
 .geotrak-whats-new__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(15, 45, 83, 0.42);
-  backdrop-filter: blur(2px);
+  background: rgb(15 45 83 / 0.3);
+  backdrop-filter: blur(10px);
 }
 
 .geotrak-whats-new__panel {
@@ -40,15 +36,13 @@ body.geotrak-whats-new-open {
   max-height: min(92vh, 40rem);
   display: flex;
   flex-direction: column;
-  border-radius: 1.05rem;
+  border-radius: var(--gt-r-xl);
   background: #ffffff;
-  box-shadow:
-    0 24px 48px rgba(15, 45, 83, 0.18),
-    0 0 0 1px rgba(15, 45, 83, 0.06);
+  box-shadow: 0 24px 48px rgba(15, 45, 83, 0.18), 0 0 0 1px rgba(15, 45, 83, 0.06);
   overflow: hidden;
-  transform: translateY(10px) scale(0.985);
+  transform: translateY(28px) scale(0.95);
   opacity: 0;
-  transition: transform 0.24s ease, opacity 0.24s ease;
+  transition: transform 0.6s var(--gt-spring), opacity 0.24s ease;
 }
 
 .geotrak-whats-new.is-open .geotrak-whats-new__panel {
@@ -76,10 +70,10 @@ body.geotrak-whats-new-open {
 
 .geotrak-whats-new__btn {
   min-width: 6.5rem;
-  padding: 0.55rem 1.15rem;
-  border-radius: 0.7rem;
-  border: 1px solid #0f2d53;
-  background: #0f2d53;
+  padding: 0.75rem 1.75rem;
+  border-radius: var(--gt-r-pill);
+  border: 1px solid var(--gt-theme);
+  background: var(--gt-theme);
   color: #ffffff;
   font-size: 0.875rem;
   font-weight: 600;
@@ -89,12 +83,12 @@ body.geotrak-whats-new-open {
 }
 
 .geotrak-whats-new__btn:hover {
-  background: #0c2547;
-  border-color: #0c2547;
+  background: var(--gt-primary-hover);
+  border-color: var(--gt-primary-hover);
 }
 
 .geotrak-whats-new__btn:focus-visible {
-  outline: 2px solid #0f2d53;
+  outline: 2px solid var(--gt-theme);
   outline-offset: 2px;
 }
 

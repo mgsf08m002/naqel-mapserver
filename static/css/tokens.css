@@ -1,0 +1,145 @@
+/**
+ * GeoTrak design tokens, base behaviour and motion.
+ * Loaded right after output.css on every page. Feature stylesheets use these
+ * variables instead of raw colours.
+ */
+
+:root {
+  /* Theme colour. Everything below is this navy, a tint of it, or a status. */
+  --gt-theme: #0f2d53;
+  /* Text */
+  --gt-ink: #0f2d53;
+  --gt-ink-2: #34506f;
+  --gt-muted: #566c87;
+  --gt-faint: #64788f;
+  /* Surfaces */
+  --gt-canvas: #f3f7fb;
+  --gt-surface: #ffffff;
+  --gt-subtle: #f6f9fc;
+  --gt-line: #dde5ef;
+  --gt-line-soft: #eaf0f6;
+  --gt-line-strong: #bccadb;
+  /* Actions */
+  --gt-primary: var(--gt-theme);
+  --gt-primary-hover: #1c4274;
+  --gt-primary-soft: #eaf0f7;
+  --gt-primary-line: #b9c9dc;
+  --gt-ring: rgb(15 45 83 / 0.12);
+  /* Status */
+  --gt-ok: #0c7a55;
+  --gt-ok-soft: #e6f6ef;
+  --gt-warn: #935309;
+  --gt-warn-soft: #fff4e0;
+  --gt-bad: #bf2f38;
+  --gt-bad-hover: #a0242c;
+  --gt-bad-soft: #fdeff0;
+  --gt-bad-line: #f2c5c8;
+  /* Shape: pills for actions, soft fields, generous cards */
+  --gt-r-sm: 10px;
+  --gt-r-md: 14px;
+  --gt-r-lg: 20px;
+  --gt-r-xl: 28px;
+  --gt-r-pill: 999px;
+  /* Elevation: tinted with the theme colour */
+  --gt-shadow-1: 0 1px 2px rgb(15 45 83 / 0.04), 0 6px 20px rgb(15 45 83 / 0.05);
+  --gt-shadow-2: 0 1px 2px rgb(15 45 83 / 0.06), 0 10px 30px rgb(15 45 83 / 0.12);
+  --gt-shadow-3: 0 2px 8px rgb(15 45 83 / 0.06), 0 30px 70px rgb(15 45 83 / 0.2);
+  /* Frosted floating surface */
+  --gt-glass: rgb(255 255 255 / 0.84);
+  --gt-blur: saturate(1.6) blur(18px);
+  --gt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gt-spring: linear(0, 0.36 9%, 0.74 19%, 1.02 32%, 1.055 41%, 1.02 57%, 0.997 73%, 1);
+}
+
+html {
+  color: var(--gt-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #cfdceb;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--gt-primary);
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* Page to page: the shell stays put and only the content crossfades. */
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+
+.app-header__bar {
+  view-transition-name: app-bar;
+}
+
+/* The active pill travels from the old page's item to the new one. */
+
+.app-dock__link.is-active .app-dock__pill {
+  view-transition-name: app-dock-pill;
+}
+
+::view-transition-group(app-dock-pill) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--gt-spring);
+}
+
+@keyframes gt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes gt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes gt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Slow drift for the contour lines behind pages */
+
+@keyframes gt-drift {
+  to {
+    transform: translate3d(-3%, 2.5%, 0) scale(1.06);
+  }
+}
+
+@keyframes gt-pulse {
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

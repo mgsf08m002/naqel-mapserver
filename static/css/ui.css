@@ -1,0 +1,510 @@
+/**
+ * Shared page furniture for every signed-in page: frame, headings, buttons,
+ * fields, icon badges and states. Feature stylesheets only add their layout.
+ */
+
+.is-hidden {
+  display: none !important;
+}
+
+:is(.users-page, .permissions-page, .permissions-form, .passwords-page, .account-page, .security-page) {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 4rem;
+  color: var(--gt-ink);
+}
+
+/* --- Headings --- */
+
+:is(.users-page, .permissions-page, .permissions-form, .passwords-page, .account-page, .security-page) header {
+  margin-bottom: 2rem;
+  animation: gt-rise 0.6s var(--gt-ease) backwards;
+}
+
+:is(.users-kicker, .permissions-kicker, .passwords-kicker, .account-kicker, .security-kicker) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--gt-muted);
+}
+
+.users-kicker--back {
+  margin-inline-start: -0.25rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.25rem;
+  border-radius: var(--gt-r-pill);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.users-kicker--back:hover {
+  background: rgb(255 255 255 / 0.7);
+  color: var(--gt-ink);
+}
+
+.users-kicker--back svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 0.35s var(--gt-spring);
+}
+
+html[dir='rtl'] .users-kicker--back svg {
+  transform: scaleX(-1);
+}
+
+html[dir='ltr'] .users-kicker--back:hover svg {
+  transform: translateX(-3px);
+}
+
+:is(.users-title, .permissions-title, .passwords-title, .account-title, .security-title) {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+html[dir='rtl'] :is(.users-title, .permissions-title, .passwords-title, .account-title, .security-title) {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+:is(.users-subtitle, .permissions-subtitle, .passwords-subtitle, .account-subtitle, .security-subtitle) {
+  max-width: 42rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--gt-muted);
+}
+
+:is(.users-section-title, .passwords-section-title) {
+  margin: 2.25rem 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* --- Cards --- */
+
+:is(.users-form-card, .users-table-card, .permissions-perm-list, .security-section, .account-section, .view-user-card) {
+  border-radius: var(--gt-r-xl);
+  background: var(--gt-surface);
+  box-shadow: var(--gt-shadow-1);
+  animation: gt-rise 0.7s var(--gt-ease) 0.08s backwards;
+}
+
+/* --- Buttons --- */
+
+:is(.users-btn, .permissions-btn, .account-btn, .security-btn, .view-user-edit, .all-users-view) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.85rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.25s ease, transform 0.35s var(--gt-spring);
+}
+
+:is(.users-btn, .permissions-btn, .account-btn, .security-btn, .view-user-edit, .all-users-view):hover:not(:disabled) {
+  background: #dce6f1;
+}
+
+:is(.users-btn, .permissions-btn, .account-btn, .security-btn):active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+:is(.users-btn, .permissions-btn, .account-btn, .security-btn):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:is(.users-btn, .permissions-btn, .account-btn, .security-btn, .view-user-edit, .all-users-view) svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+
+:is(.users-btn--primary, .permissions-btn--primary, .account-btn--primary, .security-btn--primary) {
+  background: var(--gt-theme);
+  color: #fff;
+}
+
+:is(.users-btn--primary, .permissions-btn--primary, .account-btn--primary, .security-btn--primary):hover:not(:disabled) {
+  background: var(--gt-primary-hover);
+  box-shadow: 0 12px 26px rgb(15 45 83 / 0.26);
+  transform: translateY(-2px);
+}
+
+.users-btn--danger {
+  background: var(--gt-bad);
+  color: #fff;
+}
+
+.users-btn--danger:hover:not(:disabled) {
+  background: var(--gt-bad-hover);
+  box-shadow: 0 12px 26px rgb(191 47 56 / 0.26);
+}
+
+.security-btn--danger {
+  background: var(--gt-bad-soft);
+  color: var(--gt-bad);
+}
+
+.security-btn--danger:hover:not(:disabled) {
+  background: var(--gt-bad);
+  color: #fff;
+}
+
+.security-btn--sm {
+  min-height: 2.35rem;
+  padding: 0 1.1rem;
+  font-size: 0.8125rem;
+}
+
+/* --- Fields --- */
+
+:is(.users-field__label, .security-field__label) {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gt-ink);
+}
+
+.users-field__label svg {
+  display: none;
+}
+
+:is(.users-field__control, .security-field__control, .users-field__select) {
+  position: relative;
+}
+
+:is(.users-field__input, .security-field__input, .account-tile__input) {
+  width: 100%;
+  height: 3.1rem;
+  padding: 0 1.1rem;
+  border: 1.5px solid var(--gt-line);
+  border-radius: var(--gt-r-md);
+  background-color: #fff;
+  color: var(--gt-ink);
+  font-size: 0.9375rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+:is(.users-field__input, .security-field__input)::placeholder {
+  color: #8193a8;
+}
+
+:is(.users-field__input, .security-field__input, .account-tile__input):hover {
+  border-color: var(--gt-line-strong);
+}
+
+:is(.users-field__input, .security-field__input, .account-tile__input):focus {
+  border-color: var(--gt-theme);
+  box-shadow: 0 0 0 4px var(--gt-ring);
+}
+
+:is(.users-field__control:has(button), .security-field__control) > input {
+  padding-inline-end: 5rem;
+}
+
+:is(.users-password-toggle, .security-field__toggle) {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.5rem;
+  transform: translateY(-50%);
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background: transparent;
+  color: var(--gt-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+:is(.users-password-toggle, .security-field__toggle):hover {
+  background: var(--gt-primary-soft);
+}
+
+.users-password-toggle svg {
+  display: none;
+}
+
+:is(.users-field__hint, .security-field__hint) {
+  margin: 0.45rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--gt-muted);
+}
+
+:is(.users-field__hint, .security-field__hint).is-ok {
+  color: var(--gt-ok);
+}
+
+:is(.users-field__hint, .security-field__hint):is(.is-error, .is-bad) {
+  color: var(--gt-bad);
+}
+
+:is(.users-form-actions, .permissions-form-actions, .security-form-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 2rem;
+}
+
+/* --- Round icon badges --- */
+
+:is(.permissions-perm-icon, .permissions-perm-heading__icon, .permissions-card__action-icon, .security-section__icon, .account-section__icon, .account-tile__icon, .view-user-section__icon, .passwords-stat__icon, .passwords-action__icon, .users-stat__icon, .users-action__icon) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--gt-r-md);
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink);
+}
+
+:is(.permissions-perm-icon, .permissions-perm-heading__icon, .permissions-card__action-icon, .security-section__icon, .account-section__icon, .account-tile__icon, .view-user-section__icon, .passwords-stat__icon, .passwords-action__icon, .users-stat__icon, .users-action__icon) svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* --- People --- */
+
+:is(.users-avatar, .all-users-row__avatar, .permissions-avatar) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+:is(.users-avatar, .all-users-row__avatar, .permissions-avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:is(tr, article):hover > :is(td, div) :is(.users-avatar, .all-users-row__avatar, .permissions-avatar) {
+  background: var(--gt-theme);
+  color: #fff;
+}
+
+:is(.all-users-role, .permissions-role, .users-status, .view-user-status-chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+:is(.all-users-role, .permissions-role) svg {
+  display: none;
+}
+
+:is(.users-status, .view-user-status-chip) {
+  background: var(--gt-ok-soft);
+  color: var(--gt-ok);
+}
+
+:is(.users-status--inactive, .view-user-status-chip.is-inactive) {
+  background: var(--gt-line-soft);
+  color: var(--gt-muted);
+}
+
+:is(.users-status__dot, .users-status-dot, .account-status-dot, .account-hero__live-dot, .security-hero__live-dot, .users-status-select__dot) {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--gt-ok);
+}
+
+:is(.users-status--inactive .users-status__dot, .users-status-dot.is-inactive, .account-status-dot.is-inactive, .is-inactive > .account-hero__live-dot, .is-inactive > .users-status-select__dot) {
+  background: var(--gt-faint);
+}
+
+.view-user-status-chip::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- Search and select pills --- */
+
+:is(.all-users-toolbar, .permissions-toolbar) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  position: relative;
+  z-index: 5;
+  animation: gt-rise 0.65s var(--gt-ease) 0.06s backwards;
+}
+
+:is(.all-users-search, .permissions-search) {
+  position: relative;
+  flex: 1 1 18rem;
+}
+
+:is(.all-users-search, .permissions-search) input {
+  width: 100%;
+  height: 3.25rem;
+  padding-inline: 3.35rem 3rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background: #fff;
+  box-shadow: var(--gt-shadow-1);
+  font-size: 0.9375rem;
+  outline: none;
+  transition: box-shadow 0.25s ease;
+}
+
+:is(.all-users-search, .permissions-search) input:focus {
+  box-shadow: 0 0 0 2px var(--gt-theme), var(--gt-shadow-2);
+}
+
+:is(.all-users-search, .permissions-search) input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+:is(.all-users-search__icon, .permissions-search__icon) {
+  position: absolute;
+  inset-inline-start: 1.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+:is(.all-users-search__icon, .permissions-search__icon) svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+:is(.all-users-search__clear, .permissions-search__clear) {
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--gt-primary-soft);
+}
+
+:is(.all-users-search__clear, .permissions-search__clear) svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+:is(.all-users-select, .permissions-select) {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+:is(.all-users-select select, .permissions-select select, .users-field__select select, .all-users-sort select, .lr-filter-select) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230F2D53' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  background-position: right 1.1rem center;
+  padding-inline-end: 2.75rem;
+}
+
+html[dir='rtl'] :is(.all-users-select select, .permissions-select select, .users-field__select select, .all-users-sort select, .lr-filter-select) {
+  background-position-x: 1.1rem;
+}
+
+:is(.all-users-select, .permissions-select) select {
+  height: 3.25rem;
+  padding-inline-start: 1.35rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background-color: #fff;
+  box-shadow: var(--gt-shadow-1);
+  color: var(--gt-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  outline-offset: 2px;
+}
+
+/* --- Loading and empty states --- */
+
+:is(.all-users-state, .permissions-state, .view-user-state) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 5rem 1.5rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--gt-muted);
+}
+
+:is(.all-users-state, .permissions-state, .view-user-state) p {
+  margin: 0;
+}
+
+:is(.all-users-spinner, .permissions-spinner) {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid var(--gt-line);
+  border-top-color: var(--gt-theme);
+  border-radius: 50%;
+  animation: ui-spin 0.8s linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (max-width: 639px) {
+  :is(.users-form-actions, .permissions-form-actions) > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* --- Contour lines over a dark card (add `gt-contours` to the card) --- */
+
+.gt-contours::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: #fff;
+  mask: url('../images/contours.svg') center / cover;
+  -webkit-mask: url('../images/contours.svg') center / cover;
+  opacity: var(--contours-opacity, 0.16);
+  animation: gt-drift 24s ease-in-out infinite alternate;
+}

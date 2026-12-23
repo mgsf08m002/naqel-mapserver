@@ -212,20 +212,11 @@ function setBasemapVisibility(targetId) {
     currentBasemapId = targetId;
 }
 
-const BASEMAP_SELECTED_CLASSES = ['ring-2', 'ring-blue-500', 'shadow-lg', 'border-blue-500'];
-const BASEMAP_UNSELECTED_CLASSES = ['border-transparent', 'opacity-80'];
 
 function syncBasemapGallerySelection(options, selectedId) {
     options.forEach((opt) => {
         const id = opt.getAttribute('data-basemap-id');
-        const isSelected = id === selectedId;
-
-        opt.classList.remove(...BASEMAP_SELECTED_CLASSES, ...BASEMAP_UNSELECTED_CLASSES);
-        if (isSelected) {
-            opt.classList.add(...BASEMAP_SELECTED_CLASSES);
-        } else {
-            opt.classList.add(...BASEMAP_UNSELECTED_CLASSES);
-        }
+        opt.classList.toggle('is-active', id === selectedId);
     });
 }
 

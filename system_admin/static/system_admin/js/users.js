@@ -167,3 +167,25 @@
         window.addEventListener('resize', () => closeRowMenus());
     });
 })();
+
+/** Totals count up once when the overview opens. */
+(function () {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+    function countUp(element) {
+        const target = Number(element.textContent.trim());
+        if (!Number.isInteger(target) || target < 2) {
+            return;
+        }
+        const start = performance.now();
+        (function tick(now) {
+            const progress = Math.min(1, (now - start) / 900);
+            element.textContent = Math.round(target * (1 - Math.pow(1 - progress, 3)));
+            if (progress < 1) {
+                requestAnimationFrame(tick);
+            }
+        })(start);
+    }
+    document.querySelectorAll('.users-stat__value').forEach(countUp);
+})();

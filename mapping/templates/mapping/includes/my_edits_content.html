@@ -1,87 +1,85 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'mapping/css/my-edits.css' %}?v={{ asset_v }}">
+<link rel="stylesheet" href="{% static 'mapping/css/edit-history.css' %}?v={{ asset_v }}">
 
-<div class="me-page" id="my-edits-root"
+<div class="eh-page" id="my-edits-root"
      data-api-url="{{ my_edits_api_url }}"
      data-map-url="{{ my_edits_map_url }}">
-    <div class="me-panel">
-        <header class="me-head">
-            <div class="me-head__text">
-                <h1 class="me-head__title">{{ ui.my_edits }}</h1>
-                <p class="me-head__sub">{{ ui.me_subtitle }}</p>
-            </div>
-            <p class="me-head__count" id="my-edits-count" hidden>
-                <span id="my-edits-count-value">0</span>
-            </p>
-        </header>
-
-        <div class="me-layout">
-            <div class="me-main" aria-live="polite">
-                <div id="my-edits-loading" class="me-placeholder">{{ ui.me_loading }}</div>
-
-                <div id="my-edits-empty" class="me-placeholder me-placeholder--empty" hidden>
-                    <p>{{ ui.me_empty }}</p>
-                </div>
-
-                <div id="my-edits-list" class="me-table" hidden>
-                    <div class="me-table__head">
-                        <span>{{ ui.me_col_road }}</span>
-                        <span>{{ ui.me_col_type }}</span>
-                        <span>{{ ui.me_col_status }}</span>
-                        <span>{{ ui.me_col_submitted }}</span>
-                        <span>{{ ui.me_col_reviewer }}</span>
-                    </div>
-                    <div id="my-edits-table-body" class="me-table__body"></div>
-                </div>
-            </div>
-
-            <aside class="me-filters" aria-label="{{ ui.me_filters_aria }}">
-                <div class="me-filter-panel">
-                    <div class="me-filter-panel__head">
-                        <h2 class="me-filter-panel__title">{{ ui.me_filters }}</h2>
-                        <button type="button" id="my-edits-clear-filters" class="me-clear" hidden>{{ ui.me_reset }}</button>
-                    </div>
-
-                    <section class="me-filter-block">
-                        <h3 class="me-filter-block__label">{{ ui.me_submitted_date }}</h3>
-                        <div class="me-filter-block__dates">
-                            <label class="me-date-field">
-                                <span class="me-date-field__label">{{ ui.me_date_from }}</span>
-                                <input type="date" id="my-edits-start-date" class="me-date" aria-label="{{ ui.me_start_date_aria }}">
-                            </label>
-                            <label class="me-date-field">
-                                <span class="me-date-field__label">{{ ui.me_date_to }}</span>
-                                <input type="date" id="my-edits-end-date" class="me-date" aria-label="{{ ui.me_end_date_aria }}">
-                            </label>
-                        </div>
-                    </section>
-
-                    <section class="me-filter-block">
-                        <h3 class="me-filter-block__label">{{ ui.me_status }}</h3>
-                        <div class="me-filter-chips" id="my-edits-status-filters" role="tablist" aria-label="{{ ui.me_status_aria }}">
-                            <button type="button" class="me-chip is-active" data-status="">{{ ui.me_status_all }}</button>
-                            {% if my_edits_show_pending_rejected_filters %}
-                            <button type="button" class="me-chip" data-status="pending">{{ ui.me_status_pending }}</button>
-                            {% endif %}
-                            <button type="button" class="me-chip" data-status="approved">{{ ui.me_status_approved }}</button>
-                            {% if my_edits_show_pending_rejected_filters %}
-                            <button type="button" class="me-chip" data-status="rejected">{{ ui.me_status_rejected }}</button>
-                            {% endif %}
-                        </div>
-                    </section>
-
-                    <section class="me-filter-block">
-                        <div class="me-filter-block__head">
-                            <h3 class="me-filter-block__label">{{ ui.me_road_type }}</h3>
-                            <span class="me-filter-block__hint">{{ ui.me_multi_select }}</span>
-                        </div>
-                        <div class="me-filter-chips me-filter-chips--wrap" id="my-edits-category-filters" aria-label="{{ ui.me_road_type_aria }}">
-                            {% include 'mapping/includes/edit_filter_category_chips.html' with chip_class='me-chip' %}
-                        </div>
-                    </section>
-                </div>
-            </aside>
+    <header class="eh-head">
+        <div>
+            <h1 class="eh-head__title">{{ ui.my_edits }}</h1>
+            <p class="eh-head__sub">{{ ui.me_subtitle }}</p>
         </div>
+        <p class="eh-head__count" id="my-edits-count" hidden>
+            <span id="my-edits-count-value">0</span>
+        </p>
+    </header>
+
+    <div class="eh-layout">
+        <div class="eh-main" aria-live="polite">
+            <div id="my-edits-loading" class="eh-placeholder">{{ ui.me_loading }}</div>
+
+            <div id="my-edits-empty" class="eh-placeholder" hidden>
+                <p>{{ ui.me_empty }}</p>
+            </div>
+
+            <div id="my-edits-list" class="eh-table" hidden>
+                <div class="eh-table__head">
+                    <span>{{ ui.me_col_road }}</span>
+                    <span>{{ ui.me_col_type }}</span>
+                    <span>{{ ui.me_col_status }}</span>
+                    <span>{{ ui.me_col_submitted }}</span>
+                    <span>{{ ui.me_col_reviewer }}</span>
+                </div>
+                <div id="my-edits-table-body"></div>
+            </div>
+        </div>
+
+        <aside class="eh-filters" aria-label="{{ ui.me_filters_aria }}">
+            <div class="eh-filter-panel">
+                <div class="eh-filter-panel__head">
+                    <h2 class="eh-filter-panel__title">{{ ui.me_filters }}</h2>
+                    <button type="button" id="my-edits-clear-filters" class="eh-clear" hidden>{{ ui.me_reset }}</button>
+                </div>
+
+                <section class="eh-filter-block">
+                    <h3 class="eh-filter-block__label">{{ ui.me_submitted_date }}</h3>
+                    <div class="eh-filter-block__dates">
+                        <label class="eh-date-field">
+                            <span class="eh-date-field__label">{{ ui.me_date_from }}</span>
+                            <input type="date" id="my-edits-start-date" class="eh-date" aria-label="{{ ui.me_start_date_aria }}">
+                        </label>
+                        <label class="eh-date-field">
+                            <span class="eh-date-field__label">{{ ui.me_date_to }}</span>
+                            <input type="date" id="my-edits-end-date" class="eh-date" aria-label="{{ ui.me_end_date_aria }}">
+                        </label>
+                    </div>
+                </section>
+
+                <section class="eh-filter-block">
+                    <h3 class="eh-filter-block__label">{{ ui.me_status }}</h3>
+                    <div class="eh-filter-chips" id="my-edits-status-filters" role="tablist" aria-label="{{ ui.me_status_aria }}">
+                        <button type="button" class="eh-chip is-active" data-status="">{{ ui.me_status_all }}</button>
+                        {% if my_edits_show_pending_rejected_filters %}
+                        <button type="button" class="eh-chip" data-status="pending">{{ ui.me_status_pending }}</button>
+                        {% endif %}
+                        <button type="button" class="eh-chip" data-status="approved">{{ ui.me_status_approved }}</button>
+                        {% if my_edits_show_pending_rejected_filters %}
+                        <button type="button" class="eh-chip" data-status="rejected">{{ ui.me_status_rejected }}</button>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <section class="eh-filter-block">
+                    <div class="eh-filter-block__head">
+                        <h3 class="eh-filter-block__label">{{ ui.me_road_type }}</h3>
+                        <span class="eh-filter-block__hint">{{ ui.me_multi_select }}</span>
+                    </div>
+                    <div class="eh-filter-chips" id="my-edits-category-filters" aria-label="{{ ui.me_road_type_aria }}">
+                        {% include 'mapping/includes/edit_filter_category_chips.html' with chip_class='eh-chip' %}
+                    </div>
+                </section>
+            </div>
+        </aside>
     </div>
 </div>
 

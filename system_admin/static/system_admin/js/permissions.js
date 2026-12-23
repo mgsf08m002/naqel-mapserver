@@ -90,7 +90,6 @@
         setHidden(elements.usersGrid, false);
 
         const actionTitle = t('perm_card_action_title', 'User Permissions');
-        const actionDesc = t('perm_card_action_desc', 'View and manage permissions for this user');
 
         elements.usersGrid.innerHTML = state.filteredUsers.map((user) => {
             const name = user.full_name || user.email || 'User';
@@ -102,9 +101,6 @@
                             <h2 class="permissions-card__name">${escapeHtml(name)}</h2>
                             <p class="permissions-card__email">${escapeHtml(user.email || '')}</p>
                             <span class="permissions-role">
-                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                                </svg>
                                 ${escapeHtml(roleLabel(user.role))}
                             </span>
                         </div>
@@ -117,7 +113,6 @@
                         </span>
                         <span class="permissions-card__action-copy">
                             <span class="permissions-card__action-title">${escapeHtml(actionTitle)}</span>
-                            <span class="permissions-card__action-desc">${escapeHtml(actionDesc)}</span>
                         </span>
                         <span class="permissions-card__chevron" aria-hidden="true">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">

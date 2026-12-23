@@ -3,366 +3,350 @@
  */
 
 #geotrakToastStack {
-    /* Logged-in chrome: clear the app header. Auth pages override below. */
-    --toast-stack-top: calc(var(--app-chrome-offset, 5.1rem) + 0.5rem);
-    position: fixed;
-    top: max(var(--toast-stack-top), calc(env(safe-area-inset-top, 0px) + 0.75rem));
-    /* Logical end = top-right in LTR, top-left in RTL. Do not set physical left/right
+  /* Logged-in chrome: clear the app header. Auth pages override below. */
+  --toast-stack-top: calc(var(--app-chrome-offset, 5.1rem) + 0.5rem);
+  position: fixed;
+  top: max(var(--toast-stack-top), calc(env(safe-area-inset-top, 0px) + 0.75rem));
+  /* Logical end = top-right in LTR, top-left in RTL. Do not set physical left/right
        after this - they override inset-inline-* and pin the stack to the wrong side. */
-    inset-inline-end: max(0.85rem, var(--app-chrome-pad-x, 0.85rem), env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
-    inset-inline-start: auto;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    width: min(calc(100vw - 1.7rem), 17.5rem);
-    max-width: calc(100vw - 1.7rem);
-    pointer-events: none;
-    box-sizing: border-box;
+  inset-inline-end: max(0.85rem, var(--app-chrome-pad-x, 0.85rem), env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
+  inset-inline-start: auto;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: min(calc(100vw - 1.7rem), 22rem);
+  max-width: calc(100vw - 1.7rem);
+  pointer-events: none;
+  box-sizing: border-box;
 }
 
 /* Auth / public shells have no .app-chrome - sit just under the language toggle. */
+
 body:not(:has(.app-chrome)) #geotrakToastStack {
-    --toast-stack-top: calc(3.6rem + env(safe-area-inset-top, 0px));
+  --toast-stack-top: calc(3.6rem + env(safe-area-inset-top, 0px));
 }
 
 @media (min-width: 640px) {
-    body:not(:has(.app-chrome)) #geotrakToastStack {
-        --toast-stack-top: calc(4rem + env(safe-area-inset-top, 0px));
-    }
+  body:not(:has(.app-chrome)) #geotrakToastStack {
+    --toast-stack-top: calc(4rem + env(safe-area-inset-top, 0px));
+  }
 }
 
 #geotrakToastStack > .geotrak-toast {
-    pointer-events: auto;
+  pointer-events: auto;
 }
 
 .geotrak-toast {
-    --toast-accent: #3b82f6;
-    position: relative;
-    width: 100%;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.06);
-    border-radius: 8px;
-    box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.04),
-        0 8px 24px rgba(15, 23, 42, 0.08);
-    opacity: 0;
-    transform: translate3d(0.75rem, -0.3rem, 0) scale(0.98);
-    transition:
-        opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  --toast-accent: var(--gt-primary);
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: var(--gt-r-lg);
+  box-shadow: var(--gt-shadow-3);
+  opacity: 0;
+  transform: translate3d(0.75rem, -0.3rem, 0) scale(0.98);
+  transition: opacity 0.3s ease, transform 0.6s var(--gt-spring);
 }
 
 html[dir="rtl"] .geotrak-toast {
-    transform: translate3d(-0.75rem, -0.3rem, 0) scale(0.98);
-}
-
-.geotrak-toast::before {
-    content: "";
-    position: absolute;
-    inset-inline-start: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: var(--toast-accent);
+  transform: translate3d(-0.75rem, -0.3rem, 0) scale(0.98);
 }
 
 .geotrak-toast__main {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.65rem;
-    padding-block: 0.8rem;
-    padding-inline: 0.9rem 0.55rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1rem;
 }
 
 .geotrak-toast__icon-wrap {
-    flex-shrink: 0;
-    width: 1.35rem;
-    height: 1.35rem;
-    margin-top: 0.05rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--toast-accent);
+  flex-shrink: 0;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--toast-accent) 11%, #fff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--toast-accent);
 }
 
 .geotrak-toast__icon-wrap svg {
-    width: 1.2rem;
-    height: 1.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
 }
 
 .geotrak-toast__text {
-    flex: 1;
-    min-width: 0;
+  flex: 1;
+  min-width: 0;
 }
 
 .geotrak-toast__title {
-    margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
-    color: #1e293b;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--gt-ink);
 }
 
 .geotrak-toast__message {
-    margin: 0.2rem 0 0;
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.4;
-    color: #64748b;
-    word-wrap: break-word;
+  margin: 0.2rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--gt-muted);
+  word-wrap: break-word;
 }
 
 .geotrak-toast__close {
-    flex-shrink: 0;
-    padding: 0.2rem;
-    margin-top: -0.05rem;
-    border: none;
-    background: transparent;
-    color: #94a3b8;
-    border-radius: 6px;
-    cursor: pointer;
-    line-height: 0;
-    transition: background 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+  padding: 0.2rem;
+  margin-top: -0.05rem;
+  border: none;
+  background: transparent;
+  color: var(--gt-faint);
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 0;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .geotrak-toast__close:hover {
-    background: rgba(15, 23, 42, 0.05);
-    color: #64748b;
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--gt-muted);
 }
 
 .geotrak-toast__close:focus-visible {
-    outline: 2px solid var(--toast-accent);
-    outline-offset: 1px;
-    color: var(--toast-accent);
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 1px;
+  color: var(--toast-accent);
 }
 
 .geotrak-toast__close svg {
-    width: 0.9rem;
-    height: 0.9rem;
-    display: block;
-    stroke-width: 2;
+  width: 0.9rem;
+  height: 0.9rem;
+  display: block;
+  stroke-width: 2;
 }
 
 .geotrak-toast__progress-track {
-    height: 2px;
-    background: rgba(15, 23, 42, 0.04);
-    overflow: hidden;
+  height: 3px;
+  overflow: hidden;
 }
 
 .geotrak-toast__progress-bar {
-    height: 100%;
-    width: 100%;
-    transform-origin: left center;
-    background: var(--toast-accent);
-    opacity: 0.45;
-    transform: scaleX(1);
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--toast-accent);
+  opacity: 0.45;
+  transform: scaleX(1);
 }
 
 html[dir="rtl"] .geotrak-toast__progress-bar {
-    transform-origin: right center;
+  transform-origin: right center;
 }
 
 @keyframes geotrak-toast-progress-shrink {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
 }
 
 .geotrak-toast.show .geotrak-toast__progress-bar {
-    animation: geotrak-toast-progress-shrink linear forwards;
-    animation-duration: var(--toast-duration-ms, 7000ms);
+  animation: geotrak-toast-progress-shrink linear forwards;
+  animation-duration: var(--toast-duration-ms, 7000ms);
 }
 
 .geotrak-toast.show {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .geotrak-toast.hide {
-    opacity: 0;
-    transform: translate3d(0.55rem, -0.2rem, 0) scale(0.98);
+  opacity: 0;
+  transform: translate3d(0.55rem, -0.2rem, 0) scale(0.98);
 }
 
 html[dir="rtl"] .geotrak-toast.hide {
-    transform: translate3d(-0.55rem, -0.2rem, 0) scale(0.98);
+  transform: translate3d(-0.55rem, -0.2rem, 0) scale(0.98);
 }
 
 .geotrak-toast[data-type="success"] {
-    --toast-accent: #10b981;
+  --toast-accent: var(--gt-ok);
 }
 
 .geotrak-toast[data-type="error"] {
-    --toast-accent: #ef4444;
+  --toast-accent: var(--gt-bad);
 }
 
 .geotrak-toast[data-type="warning"] {
-    --toast-accent: #f59e0b;
+  --toast-accent: #d98a0b;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .geotrak-toast {
-        transition-duration: 0.01ms !important;
-    }
+  .geotrak-toast {
+    transition-duration: 0.01ms !important;
+  }
 
-    .geotrak-toast.show .geotrak-toast__progress-bar {
-        animation: none !important;
-        opacity: 0.35;
-        transform: scaleX(0.35);
-    }
+  .geotrak-toast.show .geotrak-toast__progress-bar {
+    animation: none !important;
+    opacity: 0.35;
+    transform: scaleX(0.35);
+  }
 
-    .geotrak-confirm,
-    .geotrak-confirm__panel {
-        transition-duration: 0.01ms !important;
-    }
+  .geotrak-confirm,
+  .geotrak-confirm__panel {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media (max-width: 639px) {
-    /* Keep logical insets only - never set physical left/right here. */
-    #geotrakToastStack {
-        inset-inline-end: max(0.75rem, env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
-        inset-inline-start: auto;
-        width: min(calc(100vw - 1.5rem), 20rem);
-        max-width: calc(100vw - 1.5rem);
-    }
+  /* Keep logical insets only - never set physical left/right here. */
+  #geotrakToastStack {
+    inset-inline-end: max(0.75rem, env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px));
+    inset-inline-start: auto;
+    width: min(calc(100vw - 1.5rem), 22rem);
+    max-width: calc(100vw - 1.5rem);
+  }
 
-    .geotrak-toast,
-    html[dir="rtl"] .geotrak-toast {
-        transform: translate3d(0, -0.45rem, 0) scale(0.98);
-    }
+  .geotrak-toast,
+  html[dir="rtl"] .geotrak-toast {
+    transform: translate3d(0, -0.45rem, 0) scale(0.98);
+  }
 
-    .geotrak-toast.hide,
-    html[dir="rtl"] .geotrak-toast.hide {
-        transform: translate3d(0, -0.3rem, 0) scale(0.98);
-    }
+  .geotrak-toast.hide,
+  html[dir="rtl"] .geotrak-toast.hide {
+    transform: translate3d(0, -0.3rem, 0) scale(0.98);
+  }
 }
 
 body.geotrak-confirm-open {
-    overflow: hidden;
+  overflow: hidden;
 }
 
 .geotrak-confirm {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.25rem;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .geotrak-confirm.is-open {
-    pointer-events: auto;
-    opacity: 1;
+  pointer-events: auto;
+  opacity: 1;
 }
 
 .geotrak-confirm__backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(15, 45, 83, 0.28);
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 45, 83, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .geotrak-confirm__panel {
-    position: relative;
-    width: min(100%, 21.5rem);
-    padding: 1.35rem 1.35rem 1.15rem;
-    background: #ffffff;
-    color: #0f2d53;
-    border: 1px solid rgba(15, 45, 83, 0.1);
-    border-radius: 12px;
-    box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.04),
-        0 18px 48px rgba(15, 45, 83, 0.12);
-    transform: translateY(0.45rem) scale(0.98);
-    transition:
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    opacity: 0;
+  position: relative;
+  width: min(100%, 25rem);
+  padding: 1.75rem;
+  background: #ffffff;
+  color: var(--gt-ink);
+  border-radius: var(--gt-r-xl);
+  box-shadow: var(--gt-shadow-3);
+  transform: translateY(1.25rem) scale(0.92);
+  transition: transform 0.6s var(--gt-spring), opacity 0.3s ease;
+  opacity: 0;
 }
 
 .geotrak-confirm.is-open .geotrak-confirm__panel {
-    transform: translateY(0) scale(1);
-    opacity: 1;
+  transform: translateY(0) scale(1);
+  opacity: 1;
 }
 
 .geotrak-confirm__title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.35;
-    color: #1e293b;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--gt-ink);
 }
 
 .geotrak-confirm__message {
-    margin: 0.65rem 0 0;
-    font-size: 0.875rem;
-    font-weight: 400;
-    line-height: 1.5;
-    color: #64748b;
-    word-wrap: break-word;
+  margin: 0.65rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--gt-muted);
+  word-wrap: break-word;
 }
 
 .geotrak-confirm__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.45rem;
-    margin-top: 1.15rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
 }
 
 .geotrak-confirm__btn {
-    min-width: 5.25rem;
-    padding: 0.48rem 0.95rem;
-    border-radius: 8px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.25;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  min-height: 2.85rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--gt-r-pill);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .geotrak-confirm__btn:focus-visible {
-    outline: 2px solid #0f2d53;
-    outline-offset: 2px;
+  outline: 2px solid var(--gt-primary);
+  outline-offset: 2px;
 }
 
 .geotrak-confirm__btn--cancel {
-    border: 1px solid rgba(15, 45, 83, 0.14);
-    background: #ffffff;
-    color: #64748b;
+  border: 0;
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink);
 }
 
 .geotrak-confirm__btn--cancel:hover {
-    background: #f1f5f9;
-    color: #0f2d53;
+  background: #dce6f1;
+  color: var(--gt-ink);
 }
 
 .geotrak-confirm__btn--confirm {
-    border: 1px solid #0f2d53;
-    background: #0f2d53;
-    color: #ffffff;
+  border: 1px solid var(--gt-primary);
+  background: var(--gt-primary);
+  color: #ffffff;
 }
 
 .geotrak-confirm__btn--confirm:hover {
-    background: #0c2547;
-    border-color: #0c2547;
+  background: var(--gt-primary-hover);
+  border-color: var(--gt-primary-hover);
 }
 
 .geotrak-confirm[data-variant="danger"] .geotrak-confirm__btn--confirm {
-    border-color: #ef4444;
-    background: #ef4444;
+  border-color: var(--gt-bad);
+  background: var(--gt-bad);
 }
 
 .geotrak-confirm[data-variant="danger"] .geotrak-confirm__btn--confirm:hover {
-    background: #dc2626;
-    border-color: #dc2626;
+  border-color: var(--gt-bad-hover);
+  background: var(--gt-bad-hover);
 }

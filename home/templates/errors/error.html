@@ -9,17 +9,19 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ error_doc_title }}</title>
     <link href="{% static 'css/output.css' %}?v={{ asset_v }}" rel="stylesheet">
+    <link href="{% static 'css/tokens.css' %}?v={{ asset_v }}" rel="stylesheet">
     <link href="{% static 'css/responsive.css' %}?v={{ asset_v }}" rel="stylesheet">
     <link href="{% static 'auth/css/auth-shell.css' %}?v={{ asset_v }}" rel="stylesheet">
     <link href="{% static 'auth/css/error-page.css' %}?v={{ asset_v }}" rel="stylesheet">
 </head>
 <body class="font-sans">
     <div class="auth-shell error-page">
+        {% include 'auth/includes/map_edit_scene.html' with scene='broken' %}
         <div class="auth-shell__lang">
             {% include 'auth/includes/language_switcher.html' %}
         </div>
 
-        <div class="auth-shell__card error-page__card">
+        <div class="auth-shell__card">
             <div class="auth-shell__brand">
                 <a href="{% url 'home:landing' %}" class="auth-shell__logo-link" aria-label="{{ ui.home_aria }}">
                     {% include 'auth/includes/geotrak_logo.html' %}

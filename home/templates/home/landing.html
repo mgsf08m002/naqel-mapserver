@@ -9,33 +9,31 @@
     <title>{{ ui.brand_name }}</title>
     <meta property="og:title" content="{{ ui.brand_name }}" />
     <meta property="og:description" content="{{ ui.landing_meta_description }}" />
-    
+
     <!-- MapLibre GL CSS -->
     <link rel='stylesheet' href='https://unpkg.com/maplibre-gl@5.14.0/dist/maplibre-gl.css' />
-    
+
     <!-- MapLibre GL JS -->
     <script src='https://unpkg.com/maplibre-gl@5.14.0/dist/maplibre-gl.js'></script>
-    
+
     <!-- Tailwind CSS -->
     <link href="{% static 'css/output.css' %}?v={{ asset_v }}" rel="stylesheet">
+    <link href="{% static 'css/tokens.css' %}?v={{ asset_v }}" rel="stylesheet">
     <link href="{% static 'css/responsive.css' %}?v={{ asset_v }}" rel="stylesheet">
 </head>
-<body class="m-0 p-0 bg-white min-h-screen font-sans flex flex-col h-screen overflow-hidden">
+<body class="app-body app-body--public font-sans">
     <div class="app-chrome">
         <header class="app-header">
             <div class="app-header__bar">
-                <div class="app-header__slot app-header__slot--start">
+                <div class="app-header__slot">
+                    <a href="/" class="app-header__logo" aria-label="{{ ui.home_aria }}">
+                        {% include 'auth/includes/geotrak_logo.html' %}
+                    </a>
                     <a href="{% url 'auth:login' %}" class="app-header-btn app-header-btn--outline">
                         <svg class="app-header-btn__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                         </svg>
                         <span class="hidden sm:inline">{{ ui.edit }}</span>
-                    </a>
-                </div>
-
-                <div class="app-header__slot app-header__slot--center">
-                    <a href="/" class="app-header__logo" aria-label="{{ ui.home_aria }}">
-                        {% include 'auth/includes/geotrak_logo.html' %}
                     </a>
                 </div>
 
@@ -64,7 +62,7 @@
         ></div>
         <div
             id="coordinatesDisplay"
-            class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none select-none rounded-full border border-gray-200 bg-white/85 backdrop-blur px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm"
+            class="map-readout hidden"
             aria-label="{{ ui.coordinates_aria }}"
         ></div>
 

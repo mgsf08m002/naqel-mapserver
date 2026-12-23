@@ -16,7 +16,7 @@
           <div class="lr-panel-head-actions">
             <span id="lr-feature-count" class="lr-panel-count">-</span>
             {% if not can_submit %}
-            <a id="btn-finish" href="{% url 'success' %}?submitted=1" class="lr-btn-finish">{{ ui.lr_done }}</a>
+            <a href="{% url 'success' %}?submitted=1" class="lr-btn-finish">{{ ui.lr_done }}</a>
             {% endif %}
           </div>
         </div>
@@ -48,12 +48,12 @@
           class="lr-btn-submit"
         >
           {% if upload_applies_immediately %}
-          <span class="lr-btn-submit__label">{{ ui.confirm }}</span>
+          <span>{{ ui.confirm }}</span>
           {% else %}
           <svg class="lr-btn-submit__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2z"/>
           </svg>
-          <span class="lr-btn-submit__label">{{ ui.lr_submit_layer }}</span>
+          <span>{{ ui.lr_submit_layer }}</span>
           {% endif %}
         </button>
       </footer>

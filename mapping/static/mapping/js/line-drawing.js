@@ -1073,7 +1073,7 @@
         container.innerHTML = '';
 
         const wrapper = document.createElement('div');
-        wrapper.className = 'w-full h-full flex items-center justify-center text-xs text-zinc-500';
+        wrapper.className = 'msp-preview-note';
         wrapper.textContent = text;
         container.appendChild(wrapper);
     }
@@ -1771,7 +1771,7 @@
 
             if (!dropdownsContainer) {
                 dropdownsContainer = document.createElement('div');
-                dropdownsContainer.className = 'space-y-3';
+                dropdownsContainer.className = 'msp-types';
                 dropdownsContainer.id = 'lineDropdownsContainer';
 
                 const dropdownLabels = [
@@ -1836,32 +1836,22 @@
     function createLineVisualization() {
         const container = document.createElement('div');
         container.id = 'lineVisualizationContainer';
-        container.className =
-            'map-line-symbology-preview mb-4 rounded-xl border border-geotrak-border bg-white p-3 shadow-sm';
-        container.style.display = 'block'; // Ensure container is visible
+        container.className = 'msp-current';
 
         const labelText = document.createElement('div');
-        labelText.className = 'text-[11px] font-semibold uppercase tracking-wide text-zinc-500 mb-1.5';
+        labelText.className = 'msp-field__label';
         labelText.textContent = uiT('current_feature', 'Current feature');
         container.appendChild(labelText);
 
         const valueDisplay = document.createElement('div');
         valueDisplay.id = 'lineVisualizationFeatureName';
-        valueDisplay.className = 'text-sm font-semibold text-geotrak mb-2';
-        // Use current feature label instead of hardcoding 'Line'
+        valueDisplay.className = 'msp-current__name';
         valueDisplay.textContent = displayFeatureTypeLabel(currentFeatureLabel || 'Line');
         container.appendChild(valueDisplay);
 
         const svgContainer = document.createElement('div');
         svgContainer.id = 'lineVisualizationSVG';
-        svgContainer.className =
-            'relative w-full overflow-hidden rounded-lg border border-geotrak-border bg-geotrak-subtle';
-        svgContainer.style.height = '140px';
-        svgContainer.style.width = '100%';
-        svgContainer.style.minHeight = '140px';
-        svgContainer.style.display = 'block';
-        svgContainer.style.visibility = 'visible';
-        svgContainer.style.opacity = '1';
+        svgContainer.className = 'msp-current__preview';
         container.appendChild(svgContainer);
 
         return container;
@@ -2072,9 +2062,6 @@
     function updateCurrentFeatureLabel(featureType) {
         featureType = featureType || "Line";
         currentFeatureLabel = featureType;
-
-        const valueDisplay = document.getElementById("currentFeatureValue");
-        if (valueDisplay) valueDisplay.textContent = displayFeatureTypeLabel(currentFeatureLabel);
 
         const visualizationFeatureName = document.getElementById("lineVisualizationFeatureName");
         if (visualizationFeatureName) visualizationFeatureName.textContent = displayFeatureTypeLabel(currentFeatureLabel);
@@ -2502,39 +2489,30 @@
         } catch (eClear) {}
     }
 
-    function createDropdownBox(label) {
-        const container = document.createElement('div');
-        container.className = 'relative';
-
+    function createTypeButton(iconKey, text) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'w-full bg-white hover:bg-geotrak-subtle border border-geotrak-border rounded-lg px-4 py-3 text-left text-geotrak shadow-sm transition-colors duration-200 flex items-center justify-between group';
-        button.setAttribute('data-dropdown-toggle', 'dropdown-' + label.replace(/\s+/g, '-').toLowerCase());
-
-        const icon = createIconForLabel(label);
-        
-        const buttonContent = document.createElement('div');
-        buttonContent.className = 'flex items-center gap-3 flex-1';
-        buttonContent.appendChild(icon);
+        button.className = 'msp-type__btn';
+        button.appendChild(createTypeIcon(iconKey));
 
         const labelSpan = document.createElement('span');
-        labelSpan.className = 'text-sm font-medium flex-1';
-        labelSpan.textContent = displayFeatureCategoryLabel(label);
-        buttonContent.appendChild(labelSpan);
+        labelSpan.className = 'msp-type__label';
+        labelSpan.textContent = text;
+        button.appendChild(labelSpan);
+        return button;
+    }
 
-        const chevron = document.createElement('svg');
-        chevron.className = 'w-4 h-4 text-zinc-400 group-hover:text-zinc-700 transition-colors';
-        chevron.setAttribute('fill', 'none');
-        chevron.setAttribute('stroke', 'currentColor');
-        chevron.setAttribute('viewBox', '0 0 24 24');
-        chevron.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>';
-        buttonContent.appendChild(chevron);
+    function createDropdownBox(label) {
+        const menuId = 'dropdown-' + label.replace(/\s+/g, '-').toLowerCase();
+        const container = document.createElement('div');
+        container.className = 'msp-type';
 
-        button.appendChild(buttonContent);
+        const button = createTypeButton(label, displayFeatureCategoryLabel(label));
+        button.setAttribute('data-dropdown-toggle', menuId);
 
         const dropdownMenu = document.createElement('div');
-        dropdownMenu.id = 'dropdown-' + label.replace(/\s+/g, '-').toLowerCase();
-        dropdownMenu.className = 'hidden absolute z-50 w-full mt-1 bg-white border border-geotrak-border rounded-lg shadow-lg max-h-60 overflow-y-auto';
+        dropdownMenu.id = menuId;
+        dropdownMenu.className = 'msp-type__menu hidden';
         dropdownMenu.setAttribute('role', 'menu');
         dropdownMenu.setAttribute('data-dropdown-label', label);
 
@@ -2557,48 +2535,9 @@
 
     function createLineBox() {
         const container = document.createElement('div');
-        container.className = 'relative';
+        container.className = 'msp-type';
 
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'w-full bg-white hover:bg-geotrak-subtle border border-geotrak-border rounded-lg px-4 py-3 text-left text-geotrak shadow-sm transition-colors duration-200 flex items-center justify-between group';
-        button.setAttribute('data-line-box', 'true');
-
-        const iconContainer = document.createElement('div');
-        iconContainer.className = 'flex-shrink-0 w-6 h-6 flex items-center justify-center';
-
-        const folderContainer = document.createElement('div');
-        folderContainer.className = 'w-5 h-5 rounded flex items-center justify-center bg-geotrak-muted';
-
-        const iconSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        iconSvg.setAttribute('class', 'w-4 h-4');
-        iconSvg.setAttribute('viewBox', '0 0 24 24');
-        iconSvg.setAttribute('fill', 'none');
-        iconSvg.setAttribute('stroke', '#5a6f8c');
-        iconSvg.setAttribute('stroke-width', '2');
-        iconSvg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18M6 8v8M12 8v8M18 8v8"></path>';
-        folderContainer.appendChild(iconSvg);
-        iconContainer.appendChild(folderContainer);
-
-        const buttonContent = document.createElement('div');
-        buttonContent.className = 'flex items-center gap-3 flex-1';
-        buttonContent.appendChild(iconContainer);
-
-        const labelSpan = document.createElement('span');
-        labelSpan.className = 'text-sm font-medium flex-1';
-        labelSpan.textContent = uiT('tool_road', 'Road');
-        buttonContent.appendChild(labelSpan);
-
-        const chevron = document.createElement('svg');
-        chevron.className = 'w-4 h-4 text-zinc-400 group-hover:text-zinc-700 transition-colors';
-        chevron.setAttribute('fill', 'none');
-        chevron.setAttribute('stroke', 'currentColor');
-        chevron.setAttribute('viewBox', '0 0 24 24');
-        chevron.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>';
-        buttonContent.appendChild(chevron);
-
-        button.appendChild(buttonContent);
-
+        const button = createTypeButton('Road', uiT('tool_road', 'Road'));
         button.addEventListener('click', function(e) {
             e.stopPropagation();
             handleLineBoxClick();
@@ -2626,7 +2565,7 @@
             const menuId = dropdownButton.getAttribute('data-dropdown-toggle');
             const menu = document.getElementById(menuId);
             if (menu && menu.getAttribute('data-dropdown-label') === dropdownLabel) {
-                const labelSpan = dropdownButton.querySelector('span');
+                const labelSpan = dropdownButton.querySelector('.msp-type__label');
                 if (labelSpan) {
                     labelSpan.textContent = displayFeatureCategoryLabel(dropdownLabel);
                 }
@@ -3462,64 +3401,30 @@
         }
     }
 
-    function createIconForLabel(label) {
-        const iconContainer = document.createElement('div');
-        iconContainer.className = 'flex-shrink-0 w-6 h-6 flex items-center justify-center';
+    const TYPE_ICONS = [
+        { match: 'Roads', path: '<path d="M8 4 5 20M16 4l3 16M12 5v3M12 11v3M12 17v3"/>' },
+        { match: 'Rails', path: '<path d="M3 12h18M6 10v4M12 10v4M18 10v4"/>' },
+        { match: 'Paths', path: '<path d="M12 20V4M8 8l4-4 4 4"/>' },
+        {
+            match: 'Waterways',
+            tone: 'water',
+            path: '<path d="M3 15c2.5 0 4.5-2 7-2s4.5 2 7 2M3 12c2.5 0 4.5-2 7-2s4.5 2 7 2M3 9c2.5 0 4.5-2 7-2s4.5 2 7 2"/>'
+        },
+        { match: 'Barrier', tone: 'barrier', path: '<circle cx="12" cy="12" r="8"/><path d="M7 12h10"/>' },
+        { match: 'Natural', tone: 'natural', path: '<path d="M12 4 6 14h12L12 4ZM12 14v6"/>' },
+        { match: 'Utility', path: '<path d="M13 3 5 14h6v7l8-11h-6V3Z"/>' },
+        { match: 'Road', path: '<path d="M3 12h18M6 8v8M12 8v8M18 8v8"/>' }
+    ];
 
-        const folderContainer = document.createElement('div');
-        folderContainer.className = 'w-5 h-5 rounded flex items-center justify-center';
-        
-        if (label.includes('Waterways')) {
-            folderContainer.className += ' bg-sky-100';
-        } else if (label.includes('Barrier')) {
-            folderContainer.className += ' bg-red-100';
-        } else if (label.includes('Natural')) {
-            folderContainer.className += ' bg-emerald-100';
-        } else {
-            folderContainer.className += ' bg-geotrak-muted';
-        }
-
-        const iconSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        iconSvg.setAttribute('class', 'w-4 h-4');
-        iconSvg.setAttribute('viewBox', '0 0 24 24');
-        iconSvg.setAttribute('fill', 'none');
-        
-        let strokeColor = '#5a6f8c';
-        if (label.includes('Waterways')) {
-            strokeColor = '#0284c7';
-        } else if (label.includes('Barrier')) {
-            strokeColor = '#dc2626';
-        } else if (label.includes('Natural')) {
-            strokeColor = '#059669';
-        }
-        iconSvg.setAttribute('stroke', strokeColor);
-        iconSvg.setAttribute('stroke-width', '2');
-
-        let iconPath = '';
-
-        if (label.includes('Major Roads') || label.includes('Minor Roads')) {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path><circle cx="8" cy="12" r="1.5" fill="currentColor"/><circle cx="16" cy="12" r="1.5" fill="currentColor"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18"></path>';
-        } else if (label.includes('Rails')) {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18M6 10v4M12 10v4M18 10v4"></path>';
-        } else if (label.includes('Paths')) {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m-4-8h8M8 8l4-4m0 0l4 4"></path>';
-        } else if (label.includes('Waterways')) {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M3 15c2.5 0 4.5-2 7-2s4.5 2 7 2M3 12c2.5 0 4.5-2 7-2s4.5 2 7 2M3 9c2.5 0 4.5-2 7-2s4.5 2 7 2"></path>';
-        } else if (label.includes('Barrier')) {
-            iconPath = '<circle cx="12" cy="12" r="8"/><path stroke-linecap="round" d="M6 12h12" stroke-width="3"/><path stroke-linecap="round" d="M12 6v12" stroke-width="3"/>';
-        } else if (label.includes('Natural')) {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M8 16v-4m0 0l-2-2m2 2l2-2m4 0v4m0-4l-2-2m2 2l2-2M4 20h16M12 8v4"></path>';
-        } else if (label.includes('Utility')) {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>';
-        } else {
-            iconPath = '<path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>';
-        }
-
-        iconSvg.innerHTML = iconPath;
-        folderContainer.appendChild(iconSvg);
-        iconContainer.appendChild(folderContainer);
-
-        return iconContainer;
+    function createTypeIcon(label) {
+        const type = TYPE_ICONS.find(function(entry) {
+            return label.includes(entry.match);
+        });
+        const icon = document.createElement('span');
+        icon.className = 'msp-type__icon' + (type.tone ? ' msp-type__icon--' + type.tone : '');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = '<svg viewBox="0 0 24 24">' + type.path + '</svg>';
+        return icon;
     }
 
     function toggleDropdown(dropdownMenu) {
@@ -3718,7 +3623,7 @@
 
             if (matches.length === 0) {
                 const empty = document.createElement('p');
-                empty.className = 'text-xs text-zinc-500 px-2 py-4';
+                empty.className = 'msp-empty';
                 empty.textContent = uiT('feature_search_no_match', 'No feature types match your search.');
                 searchResults.appendChild(empty);
                 return;
@@ -3727,11 +3632,11 @@
             matches.forEach(function(item) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'w-full text-left px-3 py-2.5 text-sm text-geotrak hover:bg-geotrak-muted rounded-lg border border-transparent hover:border-geotrak-border/80 transition-colors flex items-center justify-between gap-2';
+                btn.className = 'msp-type__option';
                 const labelSpan = document.createElement('span');
                 labelSpan.textContent = displayFeatureTypeLabel(item.label);
                 const catSpan = document.createElement('span');
-                catSpan.className = 'text-xs text-zinc-500 flex-shrink-0';
+                catSpan.className = 'msp-type__category';
                 catSpan.textContent = displayFeatureCategoryLabel(item.category);
                 btn.appendChild(labelSpan);
                 btn.appendChild(catSpan);
@@ -3786,7 +3691,7 @@
         options.forEach(function(option) {
             const item = document.createElement('button');
             item.type = 'button';
-            item.className = 'w-full text-left px-4 py-2 text-sm text-geotrak hover:bg-geotrak-subtle transition-colors first:rounded-t-lg last:rounded-b-lg';
+            item.className = 'msp-type__option';
             item.textContent = displayFeatureTypeLabel(option.label || option);
             item.setAttribute('role', 'menuitem');
             item.setAttribute('data-value', option.value || option);
@@ -3802,7 +3707,7 @@
                 if (dropdownContainer) {
                     const dropdownButton = dropdownContainer.querySelector("button");
                     if (dropdownButton && dropdownLabel) {
-                        const labelSpan = dropdownButton.querySelector("span");
+                        const labelSpan = dropdownButton.querySelector(".msp-type__label");
                         if (labelSpan) labelSpan.textContent = displayFeatureCategoryLabel(dropdownLabel);
                     }
                 }

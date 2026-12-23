@@ -420,7 +420,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "setup_role_only": "This setup page is only for manager or editor accounts.",
         # Basemap gallery
         "basemap_title": "Base map",
-        "basemap_subtitle": "Choose background",
         "basemap_toggle": "Toggle base map",
         "basemap_satellite": "Satellite",
         "basemap_satellite_title": "Satellite imagery",
@@ -669,13 +668,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "users_delete": "Delete",
         "users_empty": "No users found.",
         "users_empty_search": "No users match your search.",
-        "users_aside_title": "Manage all users",
-        "users_aside_copy": "Add, edit, or remove users and control access to the GEOTRAK platform.",
-        "users_aside_add_aria": "Add a user",
-        "users_aside_b1": "Secure access control",
-        "users_aside_b2": "Role-based permissions",
-        "users_aside_b3": "Track user activity",
-        "users_aside_b4": "Keep your data safe",
         "add_user_doc_title": "Add User - System Admin - GeoTrak Maps",
         "add_user_heading": "Add a new user",
         "add_user_subtitle": "Create a new user account by filling in the details below. Select a role to assign appropriate permissions.",
@@ -893,7 +885,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "perm_empty": 'No users found',
         "perm_grid_aria": 'Users',
         "perm_card_action_title": 'User Permissions',
-        "perm_card_action_desc": 'View and manage permissions for this user',
         "perm_load_failed": "Couldn't load users. Try again.",
         "perm_grant_doc_title": 'Grant Permissions - System Admin - GeoTrak Maps',
         "perm_grant_heading": 'Grant Permissions',
@@ -1436,7 +1427,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "setup_role_only": "صفحة الإعداد هذه مخصصة لحسابات المدير والمحرر فقط.",
         # Basemap gallery
         "basemap_title": "خريطة الأساس",
-        "basemap_subtitle": "اختر الخلفية",
         "basemap_toggle": "إظهار أو إخفاء خريطة الأساس",
         "basemap_satellite": "قمر صناعي",
         "basemap_satellite_title": "صور الأقمار الصناعية",
@@ -1684,13 +1674,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "users_delete": "حذف",
         "users_empty": "لا يوجد مستخدمون.",
         "users_empty_search": "لا يوجد مستخدمون مطابقون لبحثك.",
-        "users_aside_title": "إدارة جميع المستخدمين",
-        "users_aside_copy": "أضف أو عدّل أو أزل المستخدمين، وتحكّم بصلاحيات الوصول إلى منصة GEOTRAK.",
-        "users_aside_add_aria": "إضافة مستخدم",
-        "users_aside_b1": "تحكم آمن في الوصول",
-        "users_aside_b2": "صلاحيات حسب الدور",
-        "users_aside_b3": "تتبع نشاط المستخدم",
-        "users_aside_b4": "حافظ على بياناتك بأمان",
         "add_user_doc_title": "إضافة مستخدم - مسؤول النظام - جيو تراك خرائط",
         "add_user_heading": "إضافة مستخدم جديد",
         "add_user_subtitle": "أنشئ حساب مستخدم جديد بملء التفاصيل أدناه. اختر دورًا لتعيين الصلاحيات المناسبة.",
@@ -1908,7 +1891,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "perm_empty": 'لا يوجد مستخدمون',
         "perm_grid_aria": 'المستخدمون',
         "perm_card_action_title": 'صلاحيات المستخدم',
-        "perm_card_action_desc": 'عرض صلاحيات هذا المستخدم وإدارتها',
         "perm_load_failed": 'تعذّر تحميل المستخدمين. حاول مرة أخرى.',
         "perm_grant_doc_title": 'منح الصلاحيات - مسؤول النظام - جيو تراك خرائط',
         "perm_grant_heading": 'منح الصلاحيات',
@@ -2583,7 +2565,6 @@ SECURITY_JS_KEYS = [
 
 PERMISSIONS_JS_KEYS = [
     "perm_card_action_title",
-    "perm_card_action_desc",
     "perm_load_failed",
 ]
 

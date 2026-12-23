@@ -1,0 +1,4 @@
+{% load static %}
+{# Decorative 3D map with a road being edited; drawn by map-edit-scene.js. Pass scene='broken' on error pages. #}
+<div class="map-scene" aria-hidden="true"{% if scene %} data-scene="{{ scene }}"{% endif %}></div>
+<script src="{% static 'auth/js/map-edit-scene.js' %}?v={{ asset_v }}" defer></script>

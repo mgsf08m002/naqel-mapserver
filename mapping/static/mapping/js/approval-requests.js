@@ -138,8 +138,8 @@
         if (imageUrl) {
             return (
                 '<span class="' +
-                classes +
-                ' approval-avatar--photo" aria-hidden="true">' +
+ classes +
+ '" aria-hidden="true">' +
                 '<img src="' +
                 escapeHtml(imageUrl) +
                 '" alt="">' +
@@ -1275,12 +1275,12 @@
             escapeHtml(requesterName) +
             '</span>' +
             (requesterEmail
-                ? '<span class="approval-review-dock__requester-email">' +
+                ? '<span>' +
                   escapeHtml(requesterEmail) +
                   '</span>'
                 : '') +
             (timeLabel
-                ? '<time class="approval-review-dock__requester-time" datetime="' +
+                ? '<time datetime="' +
                   escapeHtml(String(request.created_at || '')) +
                   '">' +
                   escapeHtml(timeLabel) +

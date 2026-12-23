@@ -9,277 +9,240 @@
 
 {% block content_wrapper %}
 <div class="users-page">
-    <div class="users-page__layout">
-        <div class="users-page__main">
-            <header>
-                <p class="users-kicker">{{ ui.users_kicker }}</p>
-                <h1 class="users-title">{{ ui.users_heading }}</h1>
-                <p class="users-subtitle">{{ ui.users_subtitle }}</p>
-            </header>
+    <header>
+        <p class="users-kicker">{{ ui.users_kicker }}</p>
+        <h1 class="users-title">{{ ui.users_heading }}</h1>
+        <p class="users-subtitle">{{ ui.users_subtitle }}</p>
+    </header>
 
-            <section class="users-stats" aria-label="{{ ui.users_stats_aria }}">
-                <a class="users-stat" href="{% url 'system_admin:all_users' %}">
-                    <span class="users-stat__icon" aria-hidden="true">
+    <section class="users-stats" aria-label="{{ ui.users_stats_aria }}">
+        <a class="users-stat gt-contours" href="{% url 'system_admin:all_users' %}">
+            <span class="users-stat__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+            </span>
+            <span class="users-stat__body">
+                <span class="users-stat__label">{{ ui.users_stat_all }}</span>
+                <span class="users-stat__value">{{ all_users_count }}</span>
+                <span class="users-stat__trend users-stat__trend--{{ all_users_trend.direction }}">
+                    {% if all_users_trend.direction == 'up' %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8"></path></svg>
+                    {% elif all_users_trend.direction == 'down' %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M15 17H7v-8"></path></svg>
+                    {% else %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
+                    {% endif %}
+                    {{ all_users_trend.label }}
+                </span>
+            </span>
+            <span class="users-stat__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+
+        <a class="users-stat" href="{% url 'system_admin:all_users' %}">
+            <span class="users-stat__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                </svg>
+            </span>
+            <span class="users-stat__body">
+                <span class="users-stat__label">{{ ui.users_stat_active }}</span>
+                <span class="users-stat__value">{{ active_users_count }}</span>
+                <span class="users-stat__trend users-stat__trend--{{ active_users_trend.direction }}">
+                    {% if active_users_trend.direction == 'up' %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8"></path></svg>
+                    {% elif active_users_trend.direction == 'down' %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M15 17H7v-8"></path></svg>
+                    {% else %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
+                    {% endif %}
+                    {{ active_users_trend.label }}
+                </span>
+            </span>
+            <span class="users-stat__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+
+        <a class="users-stat" href="{% url 'system_admin:all_users' %}">
+            <span class="users-stat__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+            </span>
+            <span class="users-stat__body">
+                <span class="users-stat__label">{{ ui.users_stat_month }}</span>
+                <span class="users-stat__value">{{ users_this_month }}</span>
+                <span class="users-stat__trend users-stat__trend--{{ users_this_month_trend.direction }}">
+                    {% if users_this_month_trend.direction == 'up' %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8"></path></svg>
+                    {% elif users_this_month_trend.direction == 'down' %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M15 17H7v-8"></path></svg>
+                    {% else %}
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
+                    {% endif %}
+                    {{ users_this_month_trend.label }}
+                </span>
+            </span>
+            <span class="users-stat__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+    </section>
+
+    <h2 class="users-section-title">{{ ui.users_actions_heading }}</h2>
+    <section class="users-actions" aria-label="{{ ui.users_actions_aria }}">
+        <a class="users-action" href="{% url 'system_admin:add_user' %}">
+            <span class="users-action__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            </span>
+            <span>
+                <span class="users-action__title">{{ ui.users_action_add_title }}</span>
+                <p class="users-action__desc">{{ ui.users_action_add_desc }}</p>
+            </span>
+            <span class="users-action__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+
+        <a class="users-action" href="{% url 'system_admin:edit_user' %}">
+            <span class="users-action__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+            </span>
+            <span>
+                <span class="users-action__title">{{ ui.users_action_edit_title }}</span>
+                <p class="users-action__desc">{{ ui.users_action_edit_desc }}</p>
+            </span>
+            <span class="users-action__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+
+        <a class="users-action users-action--danger" href="{% url 'system_admin:delete_user' %}">
+            <span class="users-action__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+            </span>
+            <span>
+                <span class="users-action__title">{{ ui.users_action_delete_title }}</span>
+                <p class="users-action__desc">{{ ui.users_action_delete_desc }}</p>
+            </span>
+            <span class="users-action__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+
+        <a class="users-action" href="{% url 'system_admin:all_users' %}">
+            <span class="users-action__icon" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            </span>
+            <span>
+                <span class="users-action__title">{{ ui.users_action_all_title }}</span>
+                <p class="users-action__desc">{{ ui.users_action_all_desc }}</p>
+            </span>
+            <span class="users-action__chevron" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </span>
+        </a>
+    </section>
+
+    <section class="users-table-card" aria-label="{{ ui.users_recent_aria }}">
+        <div class="users-table-toolbar">
+            <h2 class="users-table-title">{{ ui.users_recent_title }}</h2>
+            <div class="users-table-tools">
+                <label class="users-search">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <input id="recentUsersSearch" type="search" placeholder="{{ ui.users_search_placeholder }}" autocomplete="off">
+                </label>
+                <div class="users-filter">
+                    <button id="usersFilterBtn" class="users-filter__btn" type="button" aria-label="{{ ui.users_filter_aria }}" aria-expanded="false">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5h16l-5.5 7.2V19l-5 2v-8.8L4 5z"></path>
                         </svg>
-                    </span>
-                    <span class="users-stat__body">
-                        <span class="users-stat__label">{{ ui.users_stat_all }}</span>
-                        <span class="users-stat__value">{{ all_users_count }}</span>
-                        <span class="users-stat__trend users-stat__trend--{{ all_users_trend.direction }}">
-                            {% if all_users_trend.direction == 'up' %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8"></path></svg>
-                            {% elif all_users_trend.direction == 'down' %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M15 17H7v-8"></path></svg>
-                            {% else %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
-                            {% endif %}
-                            {{ all_users_trend.label }}
-                        </span>
-                    </span>
-                    <span class="users-stat__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-
-                <a class="users-stat" href="{% url 'system_admin:all_users' %}">
-                    <span class="users-stat__icon" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                        </svg>
-                    </span>
-                    <span class="users-stat__body">
-                        <span class="users-stat__label">{{ ui.users_stat_active }}</span>
-                        <span class="users-stat__value">{{ active_users_count }}</span>
-                        <span class="users-stat__trend users-stat__trend--{{ active_users_trend.direction }}">
-                            {% if active_users_trend.direction == 'up' %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8"></path></svg>
-                            {% elif active_users_trend.direction == 'down' %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M15 17H7v-8"></path></svg>
-                            {% else %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
-                            {% endif %}
-                            {{ active_users_trend.label }}
-                        </span>
-                    </span>
-                    <span class="users-stat__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-
-                <a class="users-stat" href="{% url 'system_admin:all_users' %}">
-                    <span class="users-stat__icon" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
-                    </span>
-                    <span class="users-stat__body">
-                        <span class="users-stat__label">{{ ui.users_stat_month }}</span>
-                        <span class="users-stat__value">{{ users_this_month }}</span>
-                        <span class="users-stat__trend users-stat__trend--{{ users_this_month_trend.direction }}">
-                            {% if users_this_month_trend.direction == 'up' %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8"></path></svg>
-                            {% elif users_this_month_trend.direction == 'down' %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17M15 17H7v-8"></path></svg>
-                            {% else %}
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"></path></svg>
-                            {% endif %}
-                            {{ users_this_month_trend.label }}
-                        </span>
-                    </span>
-                    <span class="users-stat__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-            </section>
-
-            <h2 class="users-section-title">{{ ui.users_actions_heading }}</h2>
-            <section class="users-actions" aria-label="{{ ui.users_actions_aria }}">
-                <a class="users-action" href="{% url 'system_admin:add_user' %}">
-                    <span class="users-action__icon" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                    </span>
-                    <span class="users-action__copy">
-                        <span class="users-action__title">{{ ui.users_action_add_title }}</span>
-                        <p class="users-action__desc">{{ ui.users_action_add_desc }}</p>
-                    </span>
-                    <span class="users-action__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-
-                <a class="users-action" href="{% url 'system_admin:edit_user' %}">
-                    <span class="users-action__icon" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                    </span>
-                    <span class="users-action__copy">
-                        <span class="users-action__title">{{ ui.users_action_edit_title }}</span>
-                        <p class="users-action__desc">{{ ui.users_action_edit_desc }}</p>
-                    </span>
-                    <span class="users-action__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-
-                <a class="users-action users-action--danger" href="{% url 'system_admin:delete_user' %}">
-                    <span class="users-action__icon" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                    </span>
-                    <span class="users-action__copy">
-                        <span class="users-action__title">{{ ui.users_action_delete_title }}</span>
-                        <p class="users-action__desc">{{ ui.users_action_delete_desc }}</p>
-                    </span>
-                    <span class="users-action__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-
-                <a class="users-action" href="{% url 'system_admin:all_users' %}">
-                    <span class="users-action__icon" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                    </span>
-                    <span class="users-action__copy">
-                        <span class="users-action__title">{{ ui.users_action_all_title }}</span>
-                        <p class="users-action__desc">{{ ui.users_action_all_desc }}</p>
-                    </span>
-                    <span class="users-action__chevron" aria-hidden="true">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </span>
-                </a>
-            </section>
-
-            <section class="users-table-card" aria-label="{{ ui.users_recent_aria }}">
-                <div class="users-table-toolbar">
-                    <h2 class="users-table-title">{{ ui.users_recent_title }}</h2>
-                    <div class="users-table-tools">
-                        <label class="users-search">
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                            </svg>
-                            <input id="recentUsersSearch" type="search" placeholder="{{ ui.users_search_placeholder }}" autocomplete="off">
-                        </label>
-                        <div class="users-filter">
-                            <button id="usersFilterBtn" class="users-filter__btn" type="button" aria-label="{{ ui.users_filter_aria }}" aria-expanded="false">
-                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5h16l-5.5 7.2V19l-5 2v-8.8L4 5z"></path>
-                                </svg>
-                            </button>
-                            <div id="usersFilterMenu" class="users-filter__menu" role="menu">
-                                <button type="button" data-filter="all" class="is-active">{{ ui.users_filter_all }}</button>
-                                <button type="button" data-filter="active">{{ ui.active }}</button>
-                                <button type="button" data-filter="inactive">{{ ui.inactive }}</button>
-                            </div>
-                        </div>
+                    </button>
+                    <div id="usersFilterMenu" class="users-filter__menu" role="menu">
+                        <button type="button" data-filter="all" class="is-active">{{ ui.users_filter_all }}</button>
+                        <button type="button" data-filter="active">{{ ui.active }}</button>
+                        <button type="button" data-filter="inactive">{{ ui.inactive }}</button>
                     </div>
                 </div>
-
-                <div class="users-table-wrap">
-                    <table class="users-table">
-                        <thead>
-                            <tr>
-                                <th>{{ ui.users_col_name }}</th>
-                                <th>{{ ui.users_col_email }}</th>
-                                <th>{{ ui.users_col_role }}</th>
-                                <th>{{ ui.users_col_status }}</th>
-                                <th>{{ ui.users_col_last_login }}</th>
-                                <th>{{ ui.users_col_actions }}</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentUsersTableBody">
-                            {% for user_row in recent_users %}
-                            <tr data-name="{{ user_row.full_name|lower }}" data-email="{{ user_row.email|lower }}" data-role="{{ user_row.role|lower }}" data-status="{% if user_row.is_active %}active{% else %}inactive{% endif %}">
-                                <td>
-                                    <div class="users-person">
-                                        <span class="users-avatar">
-                                            {% if user_row.profile_image %}
-                                            <img src="{{ user_row.profile_image }}" alt="">
-                                            {% else %}
-                                            {{ user_row.initial }}
-                                            {% endif %}
-                                        </span>
-                                        <span class="users-person__name">{{ user_row.full_name }}</span>
-                                    </div>
-                                </td>
-                                <td class="users-email">{{ user_row.email }}</td>
-                                <td class="users-role">{{ user_row.role }}</td>
-                                <td>
-                                    {% if user_row.is_active %}
-                                    <span class="users-status"><span class="users-status__dot"></span>{{ ui.active }}</span>
-                                    {% else %}
-                                    <span class="users-status users-status--inactive"><span class="users-status__dot"></span>{{ ui.inactive }}</span>
-                                    {% endif %}
-                                </td>
-                                <td class="users-login">
-                                    {% if user_row.last_login_display %}
-                                    {{ user_row.last_login_display }}
-                                    {% else %}
-                                    {{ ui.never }}
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <div class="users-row-actions">
-                                        <button type="button" class="users-row-actions__btn" aria-label="{{ ui.users_row_actions_aria }}" aria-haspopup="true">
-                                            <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
-                                        </button>
-                                        <div class="users-row-actions__menu">
-                                            <a href="{% url 'system_admin:view_user' user_row.id %}">{{ ui.users_view }}</a>
-                                            {% if not user_row.is_superuser %}
-                                            <a href="{% url 'system_admin:edit_user_selected' user_row.id %}">{{ ui.users_edit }}</a>
-                                            <a class="is-danger" href="{% url 'system_admin:delete_user_selected' user_row.id %}">{{ ui.users_delete }}</a>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="6">
-                                    <div class="users-empty">{{ ui.users_empty }}</div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <p id="recentUsersEmpty" class="users-empty" hidden>{{ ui.users_empty_search }}</p>
-            </section>
+            </div>
         </div>
 
-        <aside class="users-team" aria-label="{{ ui.users_aside_title }}">
-            <svg class="users-team__waves" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
-                <path fill="#d7e4f2" d="M0 88c48 28 86-22 128-10s78 42 118 16 50-28 74-14v140H0z"></path>
-                <path fill="#c5d6e8" opacity="0.85" d="M0 128c52 20 92-18 142-6s72 34 118 8 40-16 60-6v96H0z"></path>
-            </svg>
-            <div class="users-team__art" aria-hidden="true">
-                <span class="users-team__spark">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2.2l1.05 3.4 1.2 3.9 4.08.18 3.47.15-2.72 2.5-2.55 2.35.86 3.98.73 3.39-3.32-1.9L12 18.4l-3.8 2.75-3.32 1.9.73-3.39.86-3.98-2.55-2.35-2.72-2.5 3.47-.15 4.08-.18 1.2-3.9L12 2.2z"></path>
-                    </svg>
-                </span>
-                <span class="users-team__avatar users-team__avatar--left">
-                    <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"></path></svg>
-                </span>
-                <span class="users-team__avatar users-team__avatar--main">
-                    <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-5.06 0-9 2.54-9 5.5V22h18v-2.5c0-2.96-3.94-5.5-9-5.5z"></path></svg>
-                </span>
-                <span class="users-team__avatar users-team__avatar--right">
-                    <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"></path></svg>
-                </span>
-                <a class="users-team__plus" href="{% url 'system_admin:add_user' %}" aria-label="{{ ui.users_aside_add_aria }}">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 5v14m7-7H5"></path></svg>
-                </a>
-            </div>
-            <h2 class="users-team__title">{{ ui.users_aside_title }}</h2>
-            <p class="users-team__copy">{{ ui.users_aside_copy }}</p>
-            <ul class="users-team__list">
-                <li><span class="users-check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></span>{{ ui.users_aside_b1 }}</li>
-                <li><span class="users-check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></span>{{ ui.users_aside_b2 }}</li>
-                <li><span class="users-check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></span>{{ ui.users_aside_b3 }}</li>
-                <li><span class="users-check"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></span>{{ ui.users_aside_b4 }}</li>
-            </ul>
-        </aside>
-    </div>
+        <div class="users-table-wrap">
+            <table class="users-table">
+                <thead>
+                    <tr>
+                        <th>{{ ui.users_col_name }}</th>
+                        <th>{{ ui.users_col_email }}</th>
+                        <th>{{ ui.users_col_role }}</th>
+                        <th>{{ ui.users_col_status }}</th>
+                        <th>{{ ui.users_col_last_login }}</th>
+                        <th>{{ ui.users_col_actions }}</th>
+                    </tr>
+                </thead>
+                <tbody id="recentUsersTableBody">
+                    {% for user_row in recent_users %}
+                    <tr data-name="{{ user_row.full_name|lower }}" data-email="{{ user_row.email|lower }}" data-role="{{ user_row.role|lower }}" data-status="{% if user_row.is_active %}active{% else %}inactive{% endif %}">
+                        <td>
+                            <div class="users-person">
+                                <span class="users-avatar">
+                                    {% if user_row.profile_image %}
+                                    <img src="{{ user_row.profile_image }}" alt="">
+                                    {% else %}
+                                    {{ user_row.initial }}
+                                    {% endif %}
+                                </span>
+                                <span class="users-person__name">{{ user_row.full_name }}</span>
+                            </div>
+                        </td>
+                        <td class="users-email">{{ user_row.email }}</td>
+                        <td>{{ user_row.role }}</td>
+                        <td>
+                            {% if user_row.is_active %}
+                            <span class="users-status"><span class="users-status__dot"></span>{{ ui.active }}</span>
+                            {% else %}
+                            <span class="users-status users-status--inactive"><span class="users-status__dot"></span>{{ ui.inactive }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="users-login">
+                            {% if user_row.last_login_display %}
+                            {{ user_row.last_login_display }}
+                            {% else %}
+                            {{ ui.never }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div>
+                                <button type="button" class="users-row-actions__btn" aria-label="{{ ui.users_row_actions_aria }}" aria-haspopup="true">
+                                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+                                </button>
+                                <div class="users-row-actions__menu">
+                                    <a href="{% url 'system_admin:view_user' user_row.id %}">{{ ui.users_view }}</a>
+                                    {% if not user_row.is_superuser %}
+                                    <a href="{% url 'system_admin:edit_user_selected' user_row.id %}">{{ ui.users_edit }}</a>
+                                    <a class="is-danger" href="{% url 'system_admin:delete_user_selected' user_row.id %}">{{ ui.users_delete }}</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="users-empty">{{ ui.users_empty }}</div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p id="recentUsersEmpty" class="users-empty" hidden>{{ ui.users_empty_search }}</p>
+    </section>
+
 </div>
 {% endblock %}
 

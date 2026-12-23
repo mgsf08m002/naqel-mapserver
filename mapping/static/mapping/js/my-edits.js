@@ -144,7 +144,7 @@
 
     function setActiveStatusChip(btn) {
         if (!statusRoot) return;
-        statusRoot.querySelectorAll('.me-chip').forEach(function (chip) {
+        statusRoot.querySelectorAll('.eh-chip').forEach(function (chip) {
             chip.classList.toggle('is-active', chip === btn);
         });
     }
@@ -201,7 +201,7 @@
         var reason = rejectionReasonText(item);
 
         var row = document.createElement('div');
-        row.className = 'me-row' + (clickable ? ' is-clickable' : '');
+        row.className = 'eh-row' + (clickable ? ' is-clickable' : '');
         row.setAttribute('role', clickable ? 'button' : 'row');
         if (clickable) {
             row.setAttribute('tabindex', '0');
@@ -215,35 +215,35 @@
         }
 
         row.innerHTML =
-            '<div class="me-row__road-cell">' +
-            '<span class="me-row__road">' +
+            '<div class="eh-row__road-cell">' +
+            '<span class="eh-row__road">' +
             escapeHtml(title) +
             '</span>' +
             (subtitle && subtitle !== title
-                ? '<span class="me-row__sub">' + escapeHtml(subtitle) + '</span>'
+                ? '<span class="eh-row__sub">' + escapeHtml(subtitle) + '</span>'
                 : '') +
             '</div>' +
-            '<span class="me-row__type">' +
+            '<span class="eh-row__type">' +
             escapeHtml(categoryLabel(item)) +
             '</span>' +
-            '<div class="me-row__status-cell">' +
-            '<span class="me-row__status me-row__status--' +
+            '<div class="eh-row__status-cell">' +
+            '<span class="eh-row__status eh-row__status--' +
             escapeHtml(status) +
             '">' +
             escapeHtml(statusLabel(status)) +
             '</span>' +
             (reason
-                ? '<span class="me-row__reason" dir="auto" title="' +
+                ? '<span class="eh-row__reason" dir="auto" title="' +
                   escapeHtml(reason) +
                   '">' +
                   escapeHtml(reason) +
                   '</span>'
                 : '') +
             '</div>' +
-            '<span class="me-row__date">' +
+            '<span class="eh-row__date">' +
             formatDate(item.created_at) +
             '</span>' +
-            '<span class="me-row__reviewer">' +
+            '<span class="eh-row__reviewer">' +
             escapeHtml(reviewerLabel(item)) +
             '</span>';
 

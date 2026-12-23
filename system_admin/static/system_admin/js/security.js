@@ -217,7 +217,6 @@
                 }
 
                 const textWrap = document.createElement('div');
-                textWrap.className = 'security-session__text';
 
                 const titleRow = document.createElement('div');
                 titleRow.className = 'security-session__title-row';
@@ -250,7 +249,6 @@
                 identity.appendChild(textWrap);
 
                 const right = document.createElement('div');
-                right.className = 'security-session__aside';
                 if (isCurrent) {
                     const status = document.createElement('span');
                     status.className = 'security-session__status';

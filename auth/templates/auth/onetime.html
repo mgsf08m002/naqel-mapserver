@@ -8,11 +8,13 @@
     {% include 'auth/includes/app_version_meta.html' %}
     <title>{{ ui.onetime_title }}</title>
     <link href="{% static 'css/output.css' %}?v={{ asset_v }}" rel="stylesheet">
+    <link href="{% static 'css/tokens.css' %}?v={{ asset_v }}" rel="stylesheet">
     <link href="{% static 'css/responsive.css' %}?v={{ asset_v }}" rel="stylesheet">
     <link href="{% static 'auth/css/auth-shell.css' %}?v={{ asset_v }}" rel="stylesheet">
 </head>
 <body class="font-sans">
     <div class="auth-shell">
+        {% include 'auth/includes/map_edit_scene.html' %}
         <div class="auth-shell__lang">
             {% include 'auth/includes/language_switcher.html' %}
         </div>
@@ -95,7 +97,7 @@
 
                     <div id="step5" class="step-content hidden">
                         <div class="text-center">
-                            <svg class="w-14 h-14 mx-auto text-geotrak mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg class="w-14 h-14 mx-auto text-(--gt-ink) mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                             </svg>
                             <p class="auth-field__hint" id="redirectMessage"></p>

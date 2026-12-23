@@ -126,8 +126,6 @@
     let featureListRequestId = 0;
 
     const FEATURES_PANEL_MAP_PADDING_PX = 400;
-    const BASEMAP_SELECTED_CLASSES = ['ring-2', 'ring-blue-500', 'shadow-lg', 'border-blue-500'];
-    const BASEMAP_UNSELECTED_CLASSES = ['border-transparent', 'opacity-80'];
     const ESRI_SATELLITE_BASEMAP_ID = 'esri-satellite';
     const MAPTILER_SATELLITE_BASEMAP_ID = 'maptiler-satellite';
     const DEFAULT_BASEMAP_MAX_ZOOM = 19;
@@ -495,17 +493,7 @@
         const gallerySelectedId = galleryBasemapSelectionId(selectedId);
         options.forEach(function (opt) {
             const id = opt.getAttribute('data-basemap-id');
-            const isSelected = id === gallerySelectedId;
-            opt.classList.remove.apply(opt.classList, BASEMAP_SELECTED_CLASSES.concat(BASEMAP_UNSELECTED_CLASSES));
-            if (isSelected) {
-                BASEMAP_SELECTED_CLASSES.forEach(function (cls) {
-                    opt.classList.add(cls);
-                });
-            } else {
-                BASEMAP_UNSELECTED_CLASSES.forEach(function (cls) {
-                    opt.classList.add(cls);
-                });
-            }
+            opt.classList.toggle('is-active', id === gallerySelectedId);
         });
     }
 
@@ -768,14 +756,14 @@
         if (isActionableStatus(status)) {
             const approve = document.createElement('button');
             approve.type = 'button';
-            approve.className = 'lr-action-btn lr-action-btn--approve lr-action-btn--card';
+            approve.className = 'lr-action-btn lr-action-btn--approve';
             approve.setAttribute('aria-label', uiT('lr_approve_feature', 'Approve feature'));
             approve.setAttribute('title', uiT('approve', 'Approve'));
             approve.innerHTML = ICON_APPROVE_SVG;
 
             const reject = document.createElement('button');
             reject.type = 'button';
-            reject.className = 'lr-action-btn lr-action-btn--reject lr-action-btn--card';
+            reject.className = 'lr-action-btn lr-action-btn--reject';
             reject.setAttribute('aria-label', uiT('lr_reject_feature', 'Reject feature'));
             reject.setAttribute('title', uiT('reject', 'Reject'));
             reject.innerHTML = ICON_REJECT_SVG;
@@ -860,7 +848,7 @@
         featureListEl.classList.toggle('lr-feature-list--loading', !!loading);
         if (loading) {
             featureListEl.innerHTML =
-                '<p class="lr-feature-empty lr-feature-empty--loading">' +
+                '<p class="lr-feature-empty">' +
                 escapeHtml(uiT('lr_loading', 'Loading features…')) +
                 '</p>';
         }

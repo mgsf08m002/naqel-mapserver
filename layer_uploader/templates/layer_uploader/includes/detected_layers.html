@@ -7,7 +7,7 @@
     <span class="lu-detected__count">{{ shapefiles|length }} {{ ui.lu_found }}</span>
   </div>
 
-  <form method="post" class="lu-detected__form">
+  <form method="post">
     {% csrf_token %}
     <div class="lu-detected__list">
       {% for shp in shapefiles %}

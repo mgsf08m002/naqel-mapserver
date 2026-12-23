@@ -1,65 +1,49 @@
-/* Floating clear-selection control (main map + layer review) */
 .map-clear-selection-toolbar {
-    position: absolute;
-    top: 0.75rem;
-    left: 50%;
-    right: auto;
-    z-index: 38;
-    transform: translateX(-50%);
-    pointer-events: auto;
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 38;
+  transform: translateX(-50%);
 }
 
 .map-clear-selection-toolbar[hidden] {
-    display: none !important;
+  display: none !important;
 }
 
-/* Fallback only - map-clear-selection.js overwrites top from measured edit dock height.
-   Chrome-aware offsets live in responsive.css (body:has(.app-chrome) ...). */
 #mapContainer.map-edit-toolbar-active .map-clear-selection-toolbar {
-    top: 5.1rem;
-}
-
-/* Layer review owns chrome-aware top via layer_review.css; keep centering only. */
-#layer-review-root .map-clear-selection-toolbar {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
+  top: calc(var(--app-chrome-offset) + 4rem);
 }
 
 .map-clear-selection-toolbar__btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.875rem;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.625rem;
-    background: rgba(255, 255, 255, 0.96);
-    color: var(--geotrak-text-muted);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.2;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
-    backdrop-filter: blur(6px);
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.35rem;
+  padding: 0 1rem;
+  background: var(--gt-glass);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  backdrop-filter: var(--gt-blur);
+  -webkit-backdrop-filter: var(--gt-blur);
+  border-radius: var(--gt-r-pill);
+  box-shadow: var(--gt-shadow-2);
+  color: var(--gt-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  animation: gt-pop 0.4s var(--gt-spring);
 }
 
 .map-clear-selection-toolbar__btn:hover {
-    background: #fff;
-    border-color: #d1d5db;
-    color: var(--geotrak-brand);
-}
-
-.map-clear-selection-toolbar__btn:focus-visible {
-    outline: 2px solid var(--geotrak-brand);
-    outline-offset: 2px;
+  background: var(--gt-theme);
+  color: #fff;
 }
 
 .map-clear-selection-toolbar__icon {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
 }
 
 .map-clear-selection-toolbar__label {
-    white-space: nowrap;
+  white-space: nowrap;
 }

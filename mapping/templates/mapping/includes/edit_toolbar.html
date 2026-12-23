@@ -1,7 +1,7 @@
 {# Floating edit-mode command dock - flat white #}
 <div id="editToolbar" class="map-edit-dock hidden" role="toolbar" aria-label="{{ ui.edit }}">
     <div class="map-edit-dock__bar">
-        <div class="map-edit-dock__cluster map-edit-dock__cluster--modes" role="group" aria-label="{{ ui.tool_draw_road }}">
+        <div class="map-edit-dock__cluster" role="group" aria-label="{{ ui.tool_draw_road }}">
             <button
                 type="button"
                 id="lineToolBtn"
@@ -26,14 +26,14 @@
                     <svg class="map-edit-dock__icon" fill="currentColor" aria-hidden="true">
                         <use xlink:href="#iD-icon-shape-edit"></use>
                     </svg>
-                    <span id="riyadhGeometryEditToggleLabel" class="map-edit-dock__mode-label">{{ ui.tool_reshape_road }}</span>
+                    <span class="map-edit-dock__mode-label">{{ ui.tool_reshape_road }}</span>
                 </button>
             </div>
         </div>
 
         <span class="map-edit-dock__divider" aria-hidden="true"></span>
 
-        <div class="map-edit-dock__cluster map-edit-dock__cluster--history" role="group" aria-label="{{ ui.undo }} / {{ ui.redo }}">
+        <div class="map-edit-dock__cluster" role="group" aria-label="{{ ui.undo }} / {{ ui.redo }}">
             <button
                 type="button"
                 id="undoBtn"

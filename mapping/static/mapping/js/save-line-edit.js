@@ -71,15 +71,11 @@
         try {
             const nameEl = document.getElementById('selectedFeatureName');
             const vizName = document.getElementById('lineVisualizationFeatureName');
-            const curVal = document.getElementById('currentFeatureValue');
             if (label && nameEl) {
                 nameEl.textContent = label;
             }
             if (label && vizName) {
                 vizName.textContent = label;
-            }
-            if (label && curVal) {
-                curVal.textContent = label;
             }
             if (
                 label &&

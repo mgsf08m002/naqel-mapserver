@@ -25,15 +25,12 @@
 <div class="lu-layout lu-layout--single lu-layout--success">
   <div class="lu-main">
     <section class="lu-success-hero" aria-label="{{ ui.lu_success_aria }}">
-      <img
-        src="{% static 'layer_uploader/img/thankyou-layer-upload.png' %}"
-        alt=""
-        class="lu-success-hero__icon"
-        width="72"
-        height="72"
-        decoding="async"
-      >
-      <a href="{{ map_url }}" class="lu-actions__primary lu-success-hero__btn">{{ ui.lu_open_map }}</a>
+      <span class="lu-success-hero__check" aria-hidden="true">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path pathLength="1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="m5 12.5 4.5 4.5L19 7.5"></path>
+                    </svg>
+                </span>
+      <a href="{{ map_url }}" class="lu-actions__primary">{{ ui.lu_open_map }}</a>
     </section>
   </div>
 </div>

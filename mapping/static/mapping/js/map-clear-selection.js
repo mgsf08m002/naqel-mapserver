@@ -46,10 +46,12 @@
         }
 
         if (isEditToolbarVisible() && editToolbar) {
-            const editRect = editToolbar.getBoundingClientRect();
-            const containerRect = mapContainer.getBoundingClientRect();
+            // Layout size, not the painted box: the toolbar scales in when it opens.
+            const parentTop = (editToolbar.offsetParent || mapContainer).getBoundingClientRect().top;
+            const containerTop = mapContainer.getBoundingClientRect().top;
             const gapPx = 10;
-            const topOffset = Math.max(0, editRect.bottom - containerRect.top + gapPx);
+            const editBottom = parentTop + editToolbar.offsetTop + editToolbar.offsetHeight;
+            const topOffset = Math.max(0, editBottom - containerTop + gapPx);
             toolbar.style.top = topOffset + 'px';
             mapContainer.classList.add('map-edit-toolbar-active');
             return;

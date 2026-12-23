@@ -1,0 +1,409 @@
+/* My edits and Review history pages: filter bar on top, one card of rows below */
+
+.eh-page {
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 3rem;
+  color: var(--gt-ink);
+}
+
+.eh-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.75rem;
+  animation: gt-rise 0.6s var(--gt-ease) backwards;
+}
+
+.eh-head__title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.375rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+html[dir='rtl'] .eh-head__title {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.eh-head__sub {
+  margin: 0.5rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--gt-muted);
+}
+
+.eh-head__count {
+  margin: 0;
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-theme);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.eh-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.eh-main {
+  min-width: 0;
+  min-height: 16rem;
+  padding: 0.5rem;
+  border-radius: var(--gt-r-xl);
+  background: var(--gt-surface);
+  box-shadow: var(--gt-shadow-1);
+  animation: gt-rise 0.7s var(--gt-ease) 0.14s backwards;
+}
+
+.eh-main > [hidden],
+.eh-clear[hidden],
+.eh-head__count[hidden] {
+  display: none !important;
+}
+
+.eh-filters {
+  order: -1;
+  animation: gt-rise 0.7s var(--gt-ease) 0.07s backwards;
+}
+
+.eh-filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.1rem 2rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--gt-r-xl);
+  background: var(--gt-surface);
+  box-shadow: var(--gt-shadow-1);
+}
+
+.eh-filter-panel__head {
+  order: 9;
+  margin-inline-start: auto;
+}
+
+.eh-filter-panel__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.eh-filter-block__label {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gt-ink);
+}
+
+.eh-filter-block__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.eh-filter-block__hint {
+  font-size: 0.75rem;
+  color: var(--gt-muted);
+}
+
+.eh-filter-block__dates {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.eh-date-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.35rem;
+  padding-inline: 0.9rem 0.6rem;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-primary-soft);
+  transition: box-shadow 0.2s ease;
+}
+
+.eh-date-field:focus-within {
+  box-shadow: 0 0 0 2px var(--gt-theme);
+}
+
+.eh-date-field__label {
+  font-size: 0.75rem;
+  color: var(--gt-muted);
+}
+
+.eh-date {
+  width: 7.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--gt-ink);
+  font-size: 0.8125rem;
+  outline: none;
+}
+
+.eh-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.eh-chip {
+  height: 2.35rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.35s var(--gt-spring);
+}
+
+.eh-chip:hover {
+  background: #dce6f1;
+}
+
+.eh-chip:active {
+  transform: scale(0.94);
+}
+
+.eh-chip.is-active {
+  background: var(--gt-theme);
+  color: #fff;
+  font-weight: 600;
+}
+
+.eh-clear {
+  height: 2.35rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background: transparent;
+  color: var(--gt-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.eh-clear:hover {
+  background: var(--gt-primary-soft);
+  text-decoration: none;
+}
+
+.eh-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 15rem;
+  font-size: 0.9375rem;
+  color: var(--gt-muted);
+}
+
+.eh-table__head,
+.eh-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2.2fr) minmax(8rem, 1.1fr) minmax(9rem, 1.3fr) minmax(9rem, 1fr) minmax(8rem, 0.9fr);
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  padding: 0.9rem 1.25rem;
+}
+
+.eh-table__head {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--gt-muted);
+}
+
+.eh-row {
+  position: relative;
+  border-radius: var(--gt-r-lg);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--gt-ink-2);
+  transition: background-color 0.2s ease;
+  animation: gt-rise 0.5s var(--gt-ease) backwards;
+}
+
+.eh-row:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.eh-row:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.eh-row:nth-child(n+4) {
+  animation-delay: 0.12s;
+}
+
+.eh-row + .eh-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 1.25rem auto;
+  height: 1px;
+  background: var(--gt-line-soft);
+}
+
+.eh-row.is-clickable {
+  cursor: pointer;
+}
+
+.eh-row.is-clickable:hover {
+  background: var(--gt-primary-soft);
+}
+
+.eh-row__road-cell,
+.eh-row__status-cell {
+  min-width: 0;
+}
+
+.eh-row__road,
+.eh-row__sub,
+.eh-row__reason,
+.eh-row__date,
+.eh-row__reviewer,
+.eh-row__submitter {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eh-row__road {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--gt-ink);
+}
+
+.eh-row__sub {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.8125rem;
+  color: var(--gt-muted);
+}
+
+.eh-row__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--gt-r-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.eh-row__status::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.eh-row__status--pending {
+  background: var(--gt-warn-soft);
+  color: var(--gt-warn);
+}
+
+.eh-row__status--approved {
+  background: var(--gt-ok-soft);
+  color: var(--gt-ok);
+}
+
+.eh-row__status--rejected {
+  background: var(--gt-bad-soft);
+  color: var(--gt-bad);
+}
+
+.eh-row__reason {
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--gt-muted);
+}
+
+.eh-row__date {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .eh-table__head {
+    display: none;
+  }
+
+  .eh-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'road status' 'type date' 'reviewer reviewer';
+    gap: 0.4rem 0.75rem;
+    padding: 1rem;
+  }
+
+  .eh-row__road-cell {
+    grid-area: road;
+  }
+
+  .eh-row__type {
+    grid-area: type;
+  }
+
+  .eh-row__status-cell {
+    grid-area: status;
+    justify-self: end;
+    align-self: start;
+    max-width: 11rem;
+    text-align: end;
+  }
+
+  .eh-row__date {
+    grid-area: date;
+    justify-self: end;
+    text-align: end;
+    font-size: 0.8125rem;
+  }
+
+  .eh-row__reviewer,
+  .eh-row__submitter {
+    grid-area: reviewer;
+    font-size: 0.8125rem;
+    color: var(--gt-muted);
+  }
+
+  .eh-filter-panel {
+    padding: 1.1rem;
+  }
+
+  .eh-filter-block,
+  .eh-date-field {
+    width: 100%;
+  }
+
+  .eh-filter-block__dates {
+    flex-wrap: wrap;
+  }
+
+  .eh-date {
+    flex: 1;
+  }
+
+  .eh-filter-panel__head {
+    margin: 0;
+  }
+
+  .eh-row__reason {
+    display: block;
+    max-width: 45vw;
+    white-space: normal;
+    text-align: end;
+    line-height: 1.45;
+  }
+}
