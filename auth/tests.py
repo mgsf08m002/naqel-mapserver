@@ -55,6 +55,8 @@ def route_url(name, pattern):
 
 
 class AccessPolicyTests(TestCase):
+    databases = {"default", "riyadh_roads"}
+
     def refused(self, response):
         if response.status_code == 302:
             return response.url.startswith("/login/?next=")

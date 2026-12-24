@@ -9,15 +9,17 @@
     var LAYER_CASING_ID = 'pending-road-locks-casing';
     var LAYER_LINE_ID = 'pending-road-locks-line';
     var LAYER_LABEL_ID = 'pending-road-locks-label';
+    var LAYER_IDS = [LAYER_CASING_ID, LAYER_LINE_ID, LAYER_LABEL_ID];
     var API_URL = '/mapping/api/pending-road-locks/';
     var LINE_TYPE_FILTER = [
         'in',
         ['geometry-type'],
         ['literal', ['LineString', 'MultiLineString']],
     ];
-    /** Same-path gate; keep in sync with mapping/pending_road_locks.py */
-    var SAME_PATH_CORRIDOR_M = 3;
-    var SAME_PATH_OVERLAP_FRACTION = 0.55;
+    /** Same-road rule; keep in sync with mapping/road_geometry.py (the server decides). */
+    var SAME_ROAD_CORRIDOR_M = 3;
+    var SAME_ROAD_CORRIDOR_LENGTH_SHARE = 0.1;
+    var SAME_ROAD_SHARE = 0.8;
     var LABEL_FONT = ['Open Sans Semibold', 'Arial Unicode MS Bold'];
 
     var roadIds = Object.create(null);
@@ -210,41 +212,48 @@
         return min;
     }
 
-    function sampleLinePoints(geometry, maxSamples) {
-        var rings = collectLineRings(geometry);
+    function lineLengthMeters(geometry) {
+        return collectLineRings(geometry).reduce(function (total, ring) {
+            for (var i = 1; i < ring.length; i++) {
+                total += haversineMeters(ring[i - 1], ring[i]);
+            }
+            return total;
+        }, 0);
+    }
+
+    /** Points at equal distances along the line, so long stretches count as much as they should. */
+    function sampleLinePoints(geometry, count) {
+        var step = lineLengthMeters(geometry) / count;
         var points = [];
-        var limit = typeof maxSamples === 'number' ? maxSamples : 24;
-        rings.forEach(function (ring) {
-            if (!ring || ring.length < 2) {
-                return;
-            }
-            var step = Math.max(
-                1,
-                Math.ceil((ring.length - 1) / Math.max(1, Math.floor(limit / rings.length)))
-            );
-            for (var i = 0; i < ring.length; i += step) {
-                points.push(ring[i]);
-            }
-            var last = ring[ring.length - 1];
-            if (points[points.length - 1] !== last) {
-                points.push(last);
+        var next = step / 2;
+        var walked = 0;
+        collectLineRings(geometry).forEach(function (ring) {
+            for (var i = 1; i < ring.length; i++) {
+                var a = ring[i - 1];
+                var b = ring[i];
+                var length = haversineMeters(a, b);
+                while (length > 0 && next <= walked + length) {
+                    var t = (next - walked) / length;
+                    points.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+                    next += step;
+                }
+                walked += length;
             }
         });
         return points;
     }
 
-    function samePathOverlapFraction(drawnGeom, pendingGeom) {
-        var samples = sampleLinePoints(drawnGeom, 28);
-        if (!samples.length) {
+    function samePathShare(drawnGeom, pendingGeom) {
+        var length = lineLengthMeters(drawnGeom);
+        if (!length) {
             return 0;
         }
-        var inside = 0;
-        for (var i = 0; i < samples.length; i++) {
-            if (distancePointToLineMeters(samples[i], pendingGeom) <= SAME_PATH_CORRIDOR_M) {
-                inside += 1;
-            }
-        }
-        return inside / samples.length;
+        var corridor = Math.min(SAME_ROAD_CORRIDOR_M, length * SAME_ROAD_CORRIDOR_LENGTH_SHARE);
+        var samples = sampleLinePoints(drawnGeom, 50);
+        var inside = samples.filter(function (point) {
+            return distancePointToLineMeters(point, pendingGeom) <= corridor;
+        });
+        return samples.length ? inside.length / samples.length : 0;
     }
 
     function hasSamePathPendingNewRoad(geometry) {
@@ -257,7 +266,7 @@
             if (
                 row &&
                 row.geometry &&
-                samePathOverlapFraction(geom, row.geometry) >= SAME_PATH_OVERLAP_FRACTION
+                samePathShare(geom, row.geometry) >= SAME_ROAD_SHARE
             ) {
                 return true;
             }
@@ -347,13 +356,10 @@
             return;
         }
         var vis = visible ? 'visible' : 'none';
-        [LAYER_CASING_ID, LAYER_LINE_ID, LAYER_LABEL_ID].forEach(function (id) {
-            if (!map.getLayer(id)) {
-                return;
-            }
-            try {
+        LAYER_IDS.forEach(function (id) {
+            if (map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== vis) {
                 map.setLayoutProperty(id, 'visibility', vis);
-            } catch (eVis) {}
+            }
         });
     }
 
@@ -361,11 +367,14 @@
         if (!map || typeof map.moveLayer !== 'function' || focusedReviewActive) {
             return;
         }
-        [LAYER_CASING_ID, LAYER_LINE_ID, LAYER_LABEL_ID].forEach(function (id) {
+        var onTop = map.getLayersOrder().slice(-LAYER_IDS.length);
+        if (onTop.join() === LAYER_IDS.join()) {
+            // Moving a layer repaints the map, and this also runs after every repaint.
+            return;
+        }
+        LAYER_IDS.forEach(function (id) {
             if (map.getLayer(id)) {
-                try {
-                    map.moveLayer(id);
-                } catch (eMove) {}
+                map.moveLayer(id);
             }
         });
     }
@@ -389,14 +398,8 @@
         if (!map || !map.getStyle) {
             return false;
         }
-        try {
-            if (!map.isStyleLoaded || !map.isStyleLoaded()) {
-                return false;
-            }
-        } catch (eStyle) {
-            return false;
-        }
-
+        // isStyleLoaded() is also false while tiles load, so it cannot decide this. When the
+        // style itself is not ready, adding the source fails and 'style.load' tries again.
         try {
             if (!map.getSource(SOURCE_ID)) {
                 map.addSource(SOURCE_ID, {

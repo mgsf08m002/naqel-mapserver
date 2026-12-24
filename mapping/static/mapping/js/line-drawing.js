@@ -66,16 +66,9 @@
         } catch (e) {}
     }
 
-    function getDeleteTargetFromContext() {
-        const riyadh = window.selectedRiyadhRoad || null;
-        if (riyadh && riyadh.is_riyadh_road) {
-            const id = riyadh.riyadh_road_id != null ? riyadh.riyadh_road_id : riyadh.id;
-            if (id != null) {
-                return { target_type: 'riyadh_road', target_id: id, snapshot: riyadh };
-            }
-        }
-
-        return null;
+    function getSelectedRoadId() {
+        const road = window.selectedRiyadhRoad;
+        return road ? riyadhShared().getRiyadhRoadNetworkId(road) : null;
     }
 
     function clearRiyadhRoadDeleteIntent() {
@@ -105,8 +98,8 @@
     }
 
     function openRoadDeleteDialog() {
-        const target = getDeleteTargetFromContext();
-        if (!target) {
+        const roadId = getSelectedRoadId();
+        if (roadId == null) {
             showToast(uiT('select_road_first', 'Select a road first.'), 'warning');
             return;
         }
@@ -119,7 +112,7 @@
         if (
             window.PendingRoadLocks &&
             typeof window.PendingRoadLocks.assertRoadEditable === 'function' &&
-            !window.PendingRoadLocks.assertRoadEditable(target.target_id)
+            !window.PendingRoadLocks.assertRoadEditable(roadId)
         ) {
             return;
         }
@@ -221,27 +214,9 @@
         cancelBtn.focus();
     }
 
-    function buildRiyadhRoadDeleteRequestPayload() {
-        const target = getDeleteTargetFromContext();
-        if (!target) {
-            return null;
-        }
-        const snapshot = target.snapshot || {};
-        return {
-            target_type: target.target_type,
-            target_id: target.target_id,
-            geometry: snapshot.geometry || null,
-            feature_type: snapshot.feature_type || snapshot.current_feature_label || 'Line',
-            current_feature_label: snapshot.current_feature_label || snapshot.feature_type || 'Line',
-            fields_data: snapshot.fields_data || {},
-            tags_data: snapshot.tags_data || [],
-            relations_data: snapshot.relations_data || []
-        };
-    }
-
     window.__riyadhRoadDeleteIntent = false;
     window.clearRiyadhRoadDeleteIntent = clearRiyadhRoadDeleteIntent;
-    window.buildRiyadhRoadDeleteRequestPayload = buildRiyadhRoadDeleteRequestPayload;
+    window.getSelectedRiyadhRoadId = getSelectedRoadId;
 
     const MAP_MOBILE_BREAKPOINT = '(max-width: 767px)';
     let mapSidePanelChromeReady = false;
@@ -258,7 +233,7 @@
                 return;
             }
             const roadId = ext.riyadh_road_id != null ? ext.riyadh_road_id : ext.id;
-            const label = ext.current_feature_label || ext.feature_type || 'Line';
+            const label = ext.current_feature_label || 'Line';
             setSelectedOverlayGeometry(geom);
             updateRiyadhRoadVisualization(roadId, label, geom);
         } catch (e) {}
@@ -466,13 +441,6 @@
     window.refreshRiyadhGeometryEditToolbar = refreshRiyadhGeometryEditToolbar;
     window.hideRiyadhGeometryEditToolbar = hideRiyadhGeometryEditToolbar;
 
-    function normalizeRiyadhRoadTagsFromFields(road) {
-        const shared = riyadhShared();
-        if (shared && typeof shared.normalizeRiyadhRoadTags === 'function') {
-            shared.normalizeRiyadhRoadTags(road);
-        }
-    }
-
     window.syncRiyadhRoadMapOverlayFromContext = syncRiyadhRoadMapOverlayFromContext;
     window.applyMapSidePanelOpen = applyMapSidePanelOpen;
     window.initMapSidePanelChrome = initMapSidePanelChrome;
@@ -494,12 +462,6 @@
 
     function ensureSelectedOverlayLayers() {
         if (typeof map === 'undefined' || !map) {
-            return;
-        }
-
-        if (!map.loaded() || !map.isStyleLoaded()) {
-            map.once('load', ensureSelectedOverlayLayers);
-            map.once('style.load', ensureSelectedOverlayLayers);
             return;
         }
 
@@ -819,15 +781,6 @@
         } catch (eBase) {}
     }
 
-    function applyRoadClosureDraftAndInitialFromRaw(raw) {
-        if (raw === undefined || raw === null) {
-            return;
-        }
-        const closed = window.parseRoadClosurePayloadValue(raw);
-        window.currentRoadClosureState = closed;
-        window.initialRoadClosureState = closed;
-    }
-
     function patchRoadClosureOnSelectionContext(closed) {
         const v = closed ? 1 : 0;
         function mergeSnap(snap) {
@@ -886,7 +839,7 @@
                         hideSelectedOverlayPaint();
                         updateRiyadhRoadVisualization(rid, lbl, null);
                     }
-                    updateLineVisualizationFromGeometry(geom, lbl);
+                    updateLineVisualizationFromGeometry(geom);
                     updated = true;
                 }
             } catch (e2) {}
@@ -966,15 +919,6 @@
         svg.appendChild(p);
     }
 
-    function projectPreviewCoordsToSvgPoints(coordinates, minX, minY, scale, offsetX, offsetY, height) {
-        return coordinates.map(function (coord) {
-            return {
-                x: (coord[0] - minX) * scale + offsetX,
-                y: height - ((coord[1] - minY) * scale + offsetY),
-            };
-        });
-    }
-
     function samplePointsAlongSvgPolyline(points, spacing) {
         const out = [];
         if (!points || points.length < 2) {
@@ -1045,25 +989,6 @@
         });
     }
 
-    function appendClosureNoEntryIconsToSvg(svg, coordinates, proj, options) {
-        if (!svg || !coordinates || coordinates.length < 2 || !proj) {
-            return;
-        }
-        appendClosureNoEntryIconsAtSvgPoints(
-            svg,
-            projectPreviewCoordsToSvgPoints(
-                coordinates,
-                proj.minX,
-                proj.minY,
-                proj.scale,
-                proj.offsetX,
-                proj.offsetY,
-                proj.height
-            ),
-            options
-        );
-    }
-
     function renderPreviewPlaceholder(container, message) {
         if (!container) {
             return;
@@ -1083,14 +1008,6 @@
             return;
         }
         window.addEventListener('symbology:catalogLoaded', rerenderFn, { once: true });
-    }
-
-    function normalizeToLineStringGeometry(input) {
-        // Delegate to the centralized geometry normalizer.
-        if (window.GeometryNormalize && window.GeometryNormalize.normalizeToLineStringGeometry) {
-            return window.GeometryNormalize.normalizeToLineStringGeometry(input);
-        }
-        return null;
     }
 
     /**
@@ -1114,8 +1031,7 @@
             if (!raw) {
                 return null;
             }
-            const parsed = JSON.parse(raw);
-            return normalizeToLineStringGeometry(parsed) || parsed;
+            return JSON.parse(raw);
         } catch (eG) {
             return null;
         }
@@ -1803,14 +1719,13 @@
         }
 
         function renderCurrentFeaturePreview() {
-            const featureLabel = getCurrentFeatureLabel();
             const geometry =
                 window.approvedLineBeingEdited && window.approvedLineBeingEdited.geometry
                     ? window.approvedLineBeingEdited.geometry
                     : null;
 
             if (geometry) {
-                updateLineVisualizationFromGeometry(geometry, featureLabel);
+                updateLineVisualizationFromGeometry(geometry);
                 return;
             }
 
@@ -1857,205 +1772,36 @@
         return container;
     }
 
-    // Update line visualization from provided geometry (for approved lines).
-    function updateLineVisualizationFromGeometry(geometry, featureLabel) {
-        const svgContainer = document.getElementById('lineVisualizationSVG');
-        if (!svgContainer) {
-            return;
-        }
-        
-        const normalizedGeometry = normalizeToLineStringGeometry(geometry);
-        if (!normalizedGeometry) {
-            renderPreviewPlaceholder(
-                svgContainer,
-                uiT('symbology_no_preview', 'No preview available')
-            );
-            return;
-        }
-
-        try {
-            const coordinates = normalizedGeometry.coordinates;
-            if (!coordinates || coordinates.length < 2) {
-                renderPreviewPlaceholder(
-                    svgContainer,
-                    uiT('symbology_no_preview', 'No preview available')
-                );
-                return;
-            }
-
-            // Ensure container has dimensions - if not, wait a bit and retry
-            let width = svgContainer.offsetWidth;
-            let height = svgContainer.offsetHeight;
-            
-            if (!width || !height || width === 0 || height === 0) {
-                // Container might not be visible yet, use default dimensions
-                width = 300;
-                height = 200;
-                // Force dimensions if container exists but has no size
-                if (svgContainer.parentElement) {
-                    svgContainer.style.width = '100%';
-                    svgContainer.style.height = '200px';
-                    width = svgContainer.offsetWidth || 300;
-                    height = svgContainer.offsetHeight || 200;
-                }
-            }
-            const padding = 20;
-
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            coordinates.forEach(function(coord) {
-                minX = Math.min(minX, coord[0]);
-                minY = Math.min(minY, coord[1]);
-                maxX = Math.max(maxX, coord[0]);
-                maxY = Math.max(maxY, coord[1]);
+    function updateLineVisualizationFromGeometry(geometry) {
+        const container = document.getElementById('lineVisualizationSVG');
+        if (container) {
+            renderRoadPreview(container, geometry, {
+                width: container.offsetWidth || 300,
+                height: container.offsetHeight || 140,
+                padding: 20,
+                fit: 1,
+                scaleFactor: 0.7
             });
-
-            const rangeX = maxX - minX || 0.001;
-            const rangeY = maxY - minY || 0.001;
-            const scaleX = (width - padding * 2) / rangeX;
-            const scaleY = (height - padding * 2) / rangeY;
-            const scale = Math.min(scaleX, scaleY);
-
-            const centerX = (minX + maxX) / 2;
-            const centerY = (minY + maxY) / 2;
-            const offsetX = width / 2 - centerX * scale;
-            const offsetY = height / 2 + centerY * scale;
-
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('width', width.toString());
-            svg.setAttribute('height', height.toString());
-            svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-            svg.style.display = 'block';
-
-            // Use same coordinate transformation as updateLineVisualization
-            let pathData = 'M ';
-            coordinates.forEach(function(coord, index) {
-                const x = coord[0] * scale + offsetX;
-                const y = -coord[1] * scale + offsetY;
-                if (index === 0) {
-                    pathData += x.toFixed(2) + ' ' + y.toFixed(2);
-                } else {
-                    pathData += ' L ' + x.toFixed(2) + ' ' + y.toFixed(2);
-                }
-            });
-
-            const labelToUse = featureLabel || getCurrentFeatureLabel();
-            const style = getEffectiveVisualizationStyle(labelToUse);
-            if (!style) {
-                renderPreviewPlaceholder(
-                    svgContainer,
-                    uiT('symbology_loading', 'Loading symbology…')
-                );
-                rerenderOnCatalogLoaded(function() {
-                    updateLineVisualizationFromGeometry(geometry, featureLabel);
-                });
-                return;
-            }
-            const svgDasharray = dasharrayToSvg(style);
-            appendSvgFeatureSymbologyPath(svg, pathData, style, svgDasharray, 0.42);
-            if (isRoadClosedForCurrentContext()) {
-                const svgPoints = coordinates.map(function (coord) {
-                    return {
-                        x: coord[0] * scale + offsetX,
-                        y: -coord[1] * scale + offsetY,
-                    };
-                });
-                appendClosureNoEntryIconsAtSvgPoints(svg, svgPoints);
-            }
-
-            svgContainer.innerHTML = '';
-            svgContainer.appendChild(svg);
-        } catch (error) {
-            // Error updating visualization
         }
     }
 
     function updateLineVisualization() {
-        if (!drawInstance || !currentLineId) return;
+        const geometry = getDrawnLineGeometry();
+        if (geometry) {
+            updateLineVisualizationFromGeometry(geometry);
+        }
+    }
 
-        const svgContainer = document.getElementById('lineVisualizationSVG');
-        if (!svgContainer) return;
-
+    /** Shape of the road that is being drawn or was just drawn. */
+    function getDrawnLineGeometry() {
+        if (!drawInstance || !currentLineId) {
+            return null;
+        }
         try {
-            const snapshot = drawInstance.getSnapshot();
-            const feature = snapshot?.find(function(f) { return f.id === currentLineId; });
-
-            if (!feature || !feature.geometry || feature.geometry.type !== 'LineString') {
-                return;
-            }
-
-            const coordinates = feature.geometry.coordinates;
-            if (!coordinates || coordinates.length < 2) {
-                svgContainer.innerHTML = '';
-                return;
-            }
-
-            const width = svgContainer.offsetWidth || 300;
-            const height = svgContainer.offsetHeight || 200;
-            const padding = 20;
-
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            coordinates.forEach(function(coord) {
-                minX = Math.min(minX, coord[0]);
-                minY = Math.min(minY, coord[1]);
-                maxX = Math.max(maxX, coord[0]);
-                maxY = Math.max(maxY, coord[1]);
-            });
-
-            const rangeX = maxX - minX || 0.001;
-            const rangeY = maxY - minY || 0.001;
-            const scaleX = (width - padding * 2) / rangeX;
-            const scaleY = (height - padding * 2) / rangeY;
-            const scale = Math.min(scaleX, scaleY);
-
-            const centerX = (minX + maxX) / 2;
-            const centerY = (minY + maxY) / 2;
-            const offsetX = width / 2 - centerX * scale;
-            const offsetY = height / 2 + centerY * scale;
-
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('width', width.toString());
-            svg.setAttribute('height', height.toString());
-            svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-            svg.style.display = 'block';
-
-            let pathData = 'M ';
-            coordinates.forEach(function(coord, index) {
-                const x = coord[0] * scale + offsetX;
-                const y = -coord[1] * scale + offsetY;
-                if (index === 0) {
-                    pathData += x + ' ' + y;
-                } else {
-                    pathData += ' L ' + x + ' ' + y;
-                }
-            });
-
-            const style = getEffectiveVisualizationStyle(currentFeatureLabel);
-            if (!style) {
-                renderPreviewPlaceholder(
-                    svgContainer,
-                    uiT('symbology_loading', 'Loading symbology…')
-                );
-                rerenderOnCatalogLoaded(function() {
-                    updateLineVisualization();
-                });
-                return;
-            }
-            const svgDasharray = dasharrayToSvg(style);
-            appendSvgFeatureSymbologyPath(svg, pathData, style, svgDasharray, 1);
-            if (isRoadClosedForCurrentContext()) {
-                const svgPoints = coordinates.map(function (coord) {
-                    return {
-                        x: coord[0] * scale + offsetX,
-                        y: -coord[1] * scale + offsetY,
-                    };
-                });
-                appendClosureNoEntryIconsAtSvgPoints(svg, svgPoints);
-            }
-
-            svgContainer.innerHTML = '';
-            svgContainer.appendChild(svg);
-
+            const feature = drawInstance.getSnapshot().find(function(f) { return f.id === currentLineId; });
+            return feature && feature.geometry.type === 'LineString' ? feature.geometry : null;
         } catch (e) {
+            return null;
         }
     }
 
@@ -2076,7 +1822,7 @@
         const external = getCurrentExternalEditingFeature();
         try {
             if (external && external.geometry) {
-                updateLineVisualizationFromGeometry(external.geometry, currentFeatureLabel);
+                updateLineVisualizationFromGeometry(external.geometry);
             } else {
                 updateLineVisualization();
             }
@@ -2085,12 +1831,7 @@
 
         try {
             if (external && external.is_riyadh_road) {
-                if (!external._original_feature_label) {
-                    external._original_feature_label = external.current_feature_label || external.feature_type || currentFeatureLabel;
-                }
                 external.current_feature_label = currentFeatureLabel;
-                external.feature_type = currentFeatureLabel;
-                syncRiyadhRoadsFieldsDataFclassFromFeatureLabel(currentFeatureLabel);
                 const roadId = external.riyadh_road_id != null ? external.riyadh_road_id : external.id;
                 const vizGeom = getGeometryForRiyadhVisualization(external);
                 if (roadId != null) {
@@ -2142,16 +1883,6 @@
             const layerId = 'drawn-line-layer-' + id;
             const outlineLayerId = 'drawn-line-outline-' + id;
             const ringLayerId = 'drawn-line-ring-' + id;
-            
-            if (!map.loaded() || !map.isStyleLoaded()) {
-                map.once('load', function() {
-                    renderLineAsMapLibreLayer(id, deferredOpts);
-                });
-                map.once('style.load', function() {
-                    renderLineAsMapLibreLayer(id, deferredOpts);
-                });
-                return;
-            }
             
             const style = getEffectiveVisualizationStyle(currentFeatureLabel);
             if (!style) {
@@ -2696,10 +2427,6 @@
         const requestGeometry = options.requestGeometry || null;
         const lineData = options.lineData || null;
 
-        if (lineData != null && lineData.road_closure != null) {
-            applyRoadClosureDraftAndInitialFromRaw(lineData.road_closure);
-        }
-
         initMapSidePanelChrome();
         applyMapSidePanelOpen(true);
 
@@ -2749,11 +2476,7 @@
 
         setTimeout(function() {
             applyEditScreenDataFromLineData(lineData);
-            if (requestGeometry) {
-                updateFeatureTypeVisualizationFromGeometry(requestGeometry);
-            } else {
-                updateFeatureTypeVisualization();
-            }
+            updateFeatureTypeVisualization();
             syncRoadPanelEditModeUI();
         }, 0);
     }
@@ -2878,18 +2601,15 @@
 
         const geometry = getBestAvailableSelectedGeometry();
         if (geometry) {
-            const normalized = normalizeToLineStringGeometry(geometry);
-            if (normalized && normalized.coordinates && normalized.coordinates.length >= 2) {
-                renderFeatureTypeVisualization(stage, normalized.coordinates, {
-                    lightbox: true,
-                    width: 960,
-                    height: 420,
-                    padding: 40,
-                    fit: 0.9,
-                    scaleFactor: 1.45
-                });
-                return;
-            }
+            renderRoadPreview(stage, geometry, {
+                lightbox: true,
+                width: 960,
+                height: 420,
+                padding: 40,
+                fit: 0.9,
+                scaleFactor: 1.45
+            });
+            return;
         }
         const source = document.getElementById('featureTypeVisualization');
         if (source && source.firstChild) {
@@ -3006,6 +2726,7 @@
 
         const roadLabelInput = document.createElement('input');
         roadLabelInput.type = 'text';
+        roadLabelInput.maxLength = 100;
         roadLabelInput.id = 'sidebar-feature-name-input';
         roadLabelInput.className = 'msp-input msp-input--readonly is-readonly';
         roadLabelInput.placeholder = uiT('enter_road_name', 'Enter road name');
@@ -3229,176 +2950,87 @@
 
     window.setRoadLabelFieldEditing = setRoadLabelFieldEditing;
 
-    function updateFeatureTypeVisualizationFromGeometry(geometry) {
-        const container = document.getElementById('featureTypeVisualization');
-        if (!container || !geometry) return;
-
-        // Normalize any GeoJSON geometry (LineString, MultiLineString, GeometryCollection, etc.)
-        // to a simple LineString so Riyadh roads and other multi-part geometries still render.
-        const normalized = normalizeToLineStringGeometry(geometry);
-        const coordinates = normalized && normalized.coordinates ? normalized.coordinates : null;
-
-        if (!coordinates || coordinates.length < 2) {
-            container.innerHTML = '';
-            return;
-        }
-
-        renderFeatureTypeVisualization(container, coordinates);
-    }
-
+    /** Preview of the road in the side panel: the reviewed, selected or drawn one. */
     function updateFeatureTypeVisualization() {
         const container = document.getElementById('featureTypeVisualization');
         if (!container) {
             return;
         }
-
         const editScreen = document.getElementById('editFeatureScreen');
-        if (editScreen && editScreen.getAttribute('data-request-geometry')) {
-            try {
-                const requestGeometry = JSON.parse(editScreen.getAttribute('data-request-geometry'));
-                if (requestGeometry && requestGeometry.coordinates) {
-                    let coords = requestGeometry.coordinates;
-                    if (requestGeometry.type === 'MultiLineString' && Array.isArray(coords) && coords.length) {
-                        coords = coords[0] || [];
-                    }
-                    if (coords && coords.length >= 2) {
-                        renderFeatureTypeVisualization(container, coords);
-                        return;
-                    }
-                }
-            } catch (e) {
-            }
-        }
-
-        // Approved line / tile road editing: use their geometry even when no TerraDraw selection exists.
-        const externalGeometry = getBestAvailableSelectedGeometry();
-        if (externalGeometry) {
-            const normalized = normalizeToLineStringGeometry(externalGeometry);
-            if (normalized && normalized.coordinates && normalized.coordinates.length >= 2) {
-                renderFeatureTypeVisualization(container, normalized.coordinates);
-                return;
-            }
-        }
-
-        if (!currentLineId || !drawInstance) {
+        const reviewed = editScreen && editScreen.getAttribute('data-request-geometry');
+        const geometry =
+            (reviewed && JSON.parse(reviewed)) ||
+            getBestAvailableSelectedGeometry() ||
+            getDrawnLineGeometry();
+        if (!geometry) {
             container.innerHTML = '';
             return;
         }
-
-        try {
-            const snapshot = drawInstance.getSnapshot();
-            const feature = snapshot?.find(function(f) { return f.id === currentLineId; });
-
-            if (!feature || !feature.geometry || feature.geometry.type !== 'LineString') {
-                container.innerHTML = '';
-                return;
-            }
-
-            const coordinates = feature.geometry.coordinates;
-            if (!coordinates || coordinates.length < 2) {
-                container.innerHTML = '';
-                return;
-            }
-
-            renderFeatureTypeVisualization(container, coordinates);
-        } catch (error) {
-            if (container) container.innerHTML = '';
-        }
+        renderRoadPreview(container, geometry, {
+            width: 260,
+            height: 88,
+            padding: 14,
+            fit: 0.86,
+            scaleFactor: 0.7
+        });
     }
 
-    // Render feature symbology SVG centered in the container (preview or lightbox).
-    function renderFeatureTypeVisualization(container, coordinates, options) {
-        if (!container || !coordinates || coordinates.length < 2) {
-            if (container) container.innerHTML = '';
+    /** Draw every part of a road, centered, with its symbology. */
+    function renderRoadPreview(container, geometry, options) {
+        const parts = window.GeometryNormalize.lineParts(geometry);
+        if (!parts.length) {
+            renderPreviewPlaceholder(
+                container,
+                uiT('symbology_no_preview', 'No preview available')
+            );
+            return;
+        }
+        const style = getEffectiveVisualizationStyle(getCurrentFeatureLabel());
+        if (!style) {
+            renderPreviewPlaceholder(container, uiT('symbology_loading', 'Loading symbology…'));
+            rerenderOnCatalogLoaded(function() {
+                renderRoadPreview(container, geometry, options);
+            });
             return;
         }
 
-        options = options || {};
-        const isLightbox = !!options.lightbox;
-
-        try {
-            const width = options.width || (isLightbox ? 960 : 260);
-            const height = options.height || (isLightbox ? 420 : 88);
-            const padding = options.padding != null ? options.padding : (isLightbox ? 36 : 14);
-            const fit = options.fit != null ? options.fit : (isLightbox ? 0.92 : 0.86);
-
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            coordinates.forEach(function(coord) {
-                minX = Math.min(minX, coord[0]);
-                minY = Math.min(minY, coord[1]);
-                maxX = Math.max(maxX, coord[0]);
-                maxY = Math.max(maxY, coord[1]);
+        const width = options.width;
+        const height = options.height;
+        const [west, south, east, north] = window.GeometryNormalize.bounds(parts);
+        const scale = options.fit * Math.min(
+            (width - options.padding * 2) / (east - west || 0.001),
+            (height - options.padding * 2) / (north - south || 0.001)
+        );
+        const svgParts = parts.map(function(part) {
+            return part.map(function(point) {
+                return {
+                    x: width / 2 + (point[0] - (west + east) / 2) * scale,
+                    y: height / 2 - (point[1] - (south + north) / 2) * scale
+                };
             });
+        });
 
-            const rangeX = maxX - minX || 0.001;
-            const rangeY = maxY - minY || 0.001;
-            const scaleX = (width - padding * 2) / rangeX;
-            const scaleY = (height - padding * 2) / rangeY;
-            const scale = Math.min(scaleX, scaleY) * fit;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', '100%');
+        svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        svg.style.display = 'block';
 
-            // Center the fitted geometry inside the viewBox (fixes left-biased previews).
-            const drawnW = rangeX * scale;
-            const drawnH = rangeY * scale;
-            const offsetX = (width - drawnW) / 2;
-            const offsetY = (height - drawnH) / 2;
-
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('width', '100%');
-            svg.setAttribute('height', '100%');
-            svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-            svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-            svg.style.display = 'block';
-            svg.style.margin = '0 auto';
-
-            let pathData = 'M ';
-            coordinates.forEach(function(coord, index) {
-                const x = (coord[0] - minX) * scale + offsetX;
-                const y = height - ((coord[1] - minY) * scale + offsetY);
-                if (index === 0) {
-                    pathData += x.toFixed(2) + ' ' + y.toFixed(2);
-                } else {
-                    pathData += ' L ' + x.toFixed(2) + ' ' + y.toFixed(2);
-                }
+        const pathData = svgParts.map(function(part) {
+            return 'M ' + part.map(function(point) {
+                return point.x.toFixed(2) + ' ' + point.y.toFixed(2);
+            }).join(' L ');
+        }).join(' ');
+        appendSvgFeatureSymbologyPath(svg, pathData, style, dasharrayToSvg(style), options.scaleFactor);
+        if (isRoadClosedForCurrentContext()) {
+            svgParts.forEach(function(part) {
+                appendClosureNoEntryIconsAtSvgPoints(svg, part, options);
             });
-
-            const featureLabel = getCurrentFeatureLabel();
-            const style = getEffectiveVisualizationStyle(featureLabel);
-            if (!style) {
-                renderPreviewPlaceholder(
-                    container,
-                    uiT('symbology_loading', 'Loading symbology…')
-                );
-                rerenderOnCatalogLoaded(function() {
-                    renderFeatureTypeVisualization(container, coordinates, options);
-                });
-                return;
-            }
-            const scaleFactor = options.scaleFactor != null
-                ? options.scaleFactor
-                : (isLightbox ? 1.35 : 0.7);
-            const svgDashMini = dasharrayToSvg(style);
-            appendSvgFeatureSymbologyPath(svg, pathData, style, svgDashMini, scaleFactor);
-            if (isRoadClosedForCurrentContext()) {
-                appendClosureNoEntryIconsToSvg(
-                    svg,
-                    coordinates,
-                    {
-                        minX: minX,
-                        minY: minY,
-                        scale: scale,
-                        offsetX: offsetX,
-                        offsetY: offsetY,
-                        height: height,
-                    },
-                    options
-                );
-            }
-
-            container.innerHTML = '';
-            container.appendChild(svg);
-        } catch (e) {
-            if (container) container.innerHTML = '';
         }
+
+        container.innerHTML = '';
+        container.appendChild(svg);
     }
 
     const TYPE_ICONS = [
@@ -3714,16 +3346,8 @@
 
                 const activeLineData = window.approvedLineBeingEdited || null;
                 if (activeLineData) {
-                    const existingFieldsData = activeLineData.fields_data || {};
-                    const existingTagsData = activeLineData.tags_data || [];
-                    const existingRelationsData = activeLineData.relations_data || [];
-
                     const updatedLineData = Object.assign({}, activeLineData, {
-                        current_feature_label: selectedValue,
-                        feature_type: selectedValue,
-                        fields_data: existingFieldsData,
-                        tags_data: existingTagsData,
-                        relations_data: existingRelationsData
+                        current_feature_label: selectedValue
                     });
 
                     window.approvedLineBeingEdited = updatedLineData;
@@ -3863,22 +3487,6 @@
         return null;
     }
 
-    function syncRiyadhRoadsFieldsDataFclassFromFeatureLabel(featureLabel) {
-        const fc = resolveRiyadhFclassForFeatureState(featureLabel);
-        [window.approvedLineBeingEdited, window.selectedRiyadhRoad].forEach(function(r) {
-            if (r && r.is_riyadh_road) {
-                const fd = Object.assign({}, r.fields_data || {});
-                if (fc) {
-                    fd.fclass = fc;
-                } else {
-                    delete fd.fclass;
-                }
-                r.fields_data = fd;
-                normalizeRiyadhRoadTagsFromFields(r);
-            }
-        });
-    }
-
     function updateRiyadhRoadVisualization(roadId, newFeatureLabel, geometry) {
         if (typeof window.setRiyadhRoadSelectedId === 'function') {
             if (roadId == null || roadId === '') {
@@ -3932,6 +3540,7 @@
     window.lineDrawingHandler = {
         getCurrentLineId: getCurrentLineId,
         getCurrentFeatureLabel: getCurrentFeatureLabel,
+        getDrawnLineGeometry: getDrawnLineGeometry,
         getDrawInstance: function() { return drawInstance; },
         updateCurrentFeatureLabel: updateCurrentFeatureLabel,
         updateFeatureTypeVisualization: updateFeatureTypeVisualization,
@@ -3991,12 +3600,13 @@
         }
 
         const roadId = lineFeatureData.id || 'riyadh-road-' + Date.now();
-        const featureLabel = lineFeatureData.current_feature_label || lineFeatureData.feature_type || 'Line';
+        const featureLabel = lineFeatureData.current_feature_label || 'Line';
         window.approvedLineBeingEdited = Object.assign({}, lineFeatureData, {
-            id: roadId,
-            _original_feature_label: lineFeatureData._original_feature_label || featureLabel
+            id: roadId
         });
-        normalizeRiyadhRoadTagsFromFields(window.approvedLineBeingEdited);
+        window.setCurrentRoadClosure(
+            window.parseRoadClosurePayloadValue(lineFeatureData.road_closure)
+        );
 
         showEditFeatureScreen({
             requestGeometry: lineFeatureData.geometry || null,

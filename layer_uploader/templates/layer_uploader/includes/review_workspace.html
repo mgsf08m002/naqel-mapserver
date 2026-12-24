@@ -15,9 +15,6 @@
           <h2 class="lr-panel-title">{{ ui.lr_features }}</h2>
           <div class="lr-panel-head-actions">
             <span id="lr-feature-count" class="lr-panel-count">-</span>
-            {% if not can_submit %}
-            <a href="{% url 'success' %}?submitted=1" class="lr-btn-finish">{{ ui.lr_done }}</a>
-            {% endif %}
           </div>
         </div>
         <div class="lr-panel-controls">
@@ -38,9 +35,11 @@
           <span class="lr-stat lr-stat--nominated">{{ ui.lr_status_approved }} <strong id="lr-cnt-nominated">-</strong></span>
           <span class="lr-stat lr-stat--rejected">{{ ui.lr_status_rejected }} <strong id="lr-cnt-rejected_upload">-</strong></span>
         </div>
+        {% if skipped %}
+        <p class="lr-panel-skipped">{{ ui.lu_skipped_title }} {{ skipped|join:", " }}</p>
+        {% endif %}
       </header>
       <div id="lr-feature-list" class="lr-feature-list" role="list"></div>
-      {% if can_submit %}
       <footer class="lr-panel-submit">
         <button
           type="button"
@@ -57,7 +56,6 @@
           {% endif %}
         </button>
       </footer>
-      {% endif %}
     </div>
   </aside>
 </div>

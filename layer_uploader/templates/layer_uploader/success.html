@@ -6,15 +6,17 @@
 {% block upload_flow_header %}
 <header class="lu-flow-head">
   <div class="lu-flow-head__intro">
-    {% if auto_published %}
-    <h1 class="lu-flow-head__title">{{ ui.lu_success_published_title }}</h1>
-    <p class="lu-flow-head__sub">{{ ui.lu_success_published_sub }}</p>
-    {% elif submitted_to_manager %}
+    {% if submitted %}
     <h1 class="lu-flow-head__title">{{ ui.lu_success_submitted_title }}</h1>
-    <p class="lu-flow-head__sub">{{ ui.lu_success_submitted_sub }}</p>
+    <p class="lu-flow-head__sub">{{ ui.lu_success_submitted_sub }} <strong>{{ submitted }}</strong></p>
+    {% elif published or not already_on_map %}
+    <h1 class="lu-flow-head__title">{{ ui.lu_success_published_title }}</h1>
+    <p class="lu-flow-head__sub">{{ ui.lu_success_published_sub }} <strong>{{ published }}</strong></p>
     {% else %}
-    <h1 class="lu-flow-head__title">{{ ui.lu_success_saved_title }}</h1>
-    <p class="lu-flow-head__sub">{{ ui.lu_success_saved_sub }}</p>
+    <h1 class="lu-flow-head__title">{{ ui.lu_success_nothing_title }}</h1>
+    {% endif %}
+    {% if already_on_map %}
+    <p class="lu-flow-head__sub">{{ ui.lu_success_skipped }} <strong>{{ already_on_map }}</strong></p>
     {% endif %}
   </div>
   {% include 'layer_uploader/includes/upload_flow_steps.html' with step=4 %}

@@ -1,6 +1,5 @@
-import logging
+from urllib.parse import urlencode
 
-import fiona
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,6 +9,7 @@ from django.views.decorators.http import require_http_methods
 from auth.access import home_url
 from config.api_errors import client_message, json_detail_error
 from config.http import json_object
+from mapping.road_edits import RoadEditError
 
 from .access import draft_layer_api, uploader_page, visible_layer_or_404
 from .api import (
@@ -21,26 +21,29 @@ from .api import (
     parse_table_pagination,
     table_payload,
 )
-from .constants import BULK_CREATE_BATCH_SIZE, TABLE_PAGE_SIZE_DEFAULT
+from .constants import TABLE_PAGE_SIZE_DEFAULT
 from .models import Feature, Layer
 from .presentation import (
     localize_detected_shapefiles,
     review_page_context,
+    skipped_summary,
     upload_flow_context,
+    upload_page_context,
 )
 from .services import (
-    LayerPublishFailed,
     apply_uploader_review_action,
+    create_draft_layer,
     map_preview_statuses_uploader,
     submit_layer,
 )
-from .shapefile_io import collect_detected_shapefiles, extract_upload_to_temp, find_shapefile_path
-from .shapefile_properties import coerce_feature_properties
-from .utils import coerce_epsg, find_new_features_against_riyadh_roads, simplify_crs
-
-
-logger = logging.getLogger(__name__)
-
+from .shapefile_io import (
+    UploadError,
+    describe_shapefile,
+    list_shapefiles,
+    remove_upload,
+    shapefile_path,
+    store_upload,
+)
 
 _DOMAIN_MESSAGE_KEYS = {
     "This layer has already been submitted.": "lu_err_already_submitted",
@@ -52,21 +55,11 @@ _DOMAIN_MESSAGE_KEYS = {
     "Feature not found": "lu_err_feature_not_found",
     "Only approved or rejected features can be reset": "lu_err_reset_status",
     "This row cannot be updated": "lu_err_row_locked",
-    "Only LineString or MultiLineString features can be published to the road network.": "lu_err_line_only",
-    "Geometry has no coordinates.": "lu_err_no_coords",
-    "Missing geometry.": "lu_err_missing_geom",
-    "Area features must have a boundary; this polygon cannot be published as a road.": "lu_err_polygon_boundary",
 }
 
 
 def _domain_detail(request, exc: Exception) -> str:
-    message = str(exc)
-    key = _DOMAIN_MESSAGE_KEYS.get(message)
-    if key:
-        return client_message(request, key)
-    if message.startswith("Unsupported geometry type"):
-        return client_message(request, "lu_err_unsupported_geom")
-    return client_message(request, "generic_error")
+    return client_message(request, _DOMAIN_MESSAGE_KEYS.get(str(exc), "generic_error"))
 
 
 def _parse_feature_id(body) -> int | None:
@@ -110,195 +103,101 @@ def _action_error_response(request, exc: Exception) -> JsonResponse:
     )
 
 
-def _submit_success_response(result) -> JsonResponse:
-    suffix = "auto_published=1" if result.auto_published else "submitted=1"
-    return JsonResponse(
-        {
-            "ok": True,
-            "submitted_count": result.feature_count,
-            "auto_published": result.auto_published,
-            "published_count": result.published_count,
-            "tiles_version": result.tiles_version,
-            "redirect_url": reverse("success") + "?" + suffix,
-        }
-    )
-
-
 def _review_features_qs(layer: Layer):
     return Feature.objects.filter(
         layer=layer, status__in=map_preview_statuses_uploader()
     ).order_by("pk")
 
 
-def _shapefile_details(shp_path: str) -> dict:
-    """Raw shapefile metadata. ``epsg`` may be None when CRS is unknown."""
-    with fiona.open(shp_path) as source:
-        crs_name, epsg = simplify_crs(source.crs)
-        count = len(source)
-    return {
-        "count": count,
-        "crs_name": crs_name,
-        "epsg": epsg,
-    }
+def _upload_page(request, **extra):
+    return render(request, "layer_uploader/upload.html", upload_page_context(request, **extra))
 
 
-def _display_shapefile_details(request, shp_path: str) -> dict:
-    """Template-facing details with localized empty-EPSG copy."""
-    details = _shapefile_details(shp_path)
-    return {
-        "count": details["count"],
-        "crs_name": details["crs_name"],
-        "epsg": details["epsg"]
-        or client_message(request, "lu_epsg_not_defined"),
-    }
-
-
-def _bulk_create_staged_features(layer: Layer, user, features_data: list) -> None:
-    batch: list[Feature] = []
-    for feat in features_data:
-        batch.append(
-            Feature(
-                layer=layer,
-                geom=feat["geom"],
-                properties=coerce_feature_properties(feat.get("properties")),
-                uploaded_by=user,
-                status=Feature.Status.STAGED,
-            )
-        )
-        if len(batch) >= BULK_CREATE_BATCH_SIZE:
-            Feature.objects.bulk_create(batch, batch_size=BULK_CREATE_BATCH_SIZE)
-            batch.clear()
-    if batch:
-        Feature.objects.bulk_create(batch, batch_size=BULK_CREATE_BATCH_SIZE)
-
-
-def _validate_template_context(request, selected: str, shp_path: str, **extra):
-    return upload_flow_context(
-        request,
-        name=selected,
-        **_display_shapefile_details(request, shp_path),
-        **extra,
-    )
+def _forget_upload(request) -> None:
+    """Delete the files of this session's upload."""
+    remove_upload(request.session.pop("temp_dir", None))
+    request.session.pop("selected", None)
 
 
 @uploader_page
 def upload_view(request):
-    if request.method == "POST":
-        if "selected" in request.POST:
-            request.session["selected"] = request.POST.get("selected")
-            return redirect("validate")
+    if request.method != "POST":
+        return _upload_page(request)
+    if "selected" in request.POST:
+        request.session["selected"] = request.POST["selected"]
+        return redirect("validate")
 
-        temp_dir = extract_upload_to_temp(request.FILES.getlist("files"))
-        detected_shapefiles = collect_detected_shapefiles(temp_dir)
-        if not detected_shapefiles:
-            return render(
-                request,
-                "layer_uploader/upload.html",
-                upload_flow_context(
-                    request,
-                    error=client_message(request, "lu_err_no_shapefile"),
-                ),
-            )
+    _forget_upload(request)
+    try:
+        folder = store_upload(request.FILES.getlist("files"))
+    except UploadError as exc:
+        return _upload_page(request, error=client_message(request, exc.message_key))
+    request.session["temp_dir"] = folder
 
-        request.session["temp_dir"] = temp_dir
-
-        selectable = [
-            s
-            for s in detected_shapefiles
-            if s.get("name") and not s.get("error_key") and not s.get("error")
-        ]
-        if len(selectable) == 1:
-            request.session["selected"] = selectable[0]["name"]
-            return redirect("validate")
-
-        return render(
-            request,
-            "layer_uploader/upload.html",
-            upload_flow_context(
-                request,
-                shapefiles=localize_detected_shapefiles(request, detected_shapefiles),
-            ),
-        )
-
-    return render(request, "layer_uploader/upload.html", upload_flow_context(request))
+    shapefiles = list_shapefiles(folder)
+    usable = [shapefile for shapefile in shapefiles if "error_key" not in shapefile]
+    if not usable:
+        _forget_upload(request)
+        error_key = shapefiles[0]["error_key"] if shapefiles else "lu_err_no_shapefile"
+        return _upload_page(request, error=client_message(request, error_key))
+    if len(shapefiles) == 1:
+        request.session["selected"] = usable[0]["name"]
+        return redirect("validate")
+    return _upload_page(request, shapefiles=localize_detected_shapefiles(request, shapefiles))
 
 
 @uploader_page
 def validate_view(request):
-    temp_dir = request.session.get("temp_dir")
-    selected = request.session.get("selected")
-    if not temp_dir or not selected:
-        return render(
-            request,
-            "layer_uploader/upload.html",
-            upload_flow_context(
+    folder, selected = request.session.get("temp_dir"), request.session.get("selected")
+    if not folder or not selected:
+        return _upload_page(request, error=client_message(request, "lu_err_session_expired"))
+    try:
+        path = shapefile_path(folder, selected)
+        if request.method == "POST":
+            layer = create_draft_layer(request.user, path)
+            _forget_upload(request)
+            if layer.pk:
+                return redirect("layer_review", layer_id=layer.pk)
+            return _upload_page(
                 request,
-                error=client_message(request, "lu_err_session_expired"),
-            ),
-        )
-
-    shp_path = find_shapefile_path(temp_dir, selected)
-    if not shp_path:
-        return render(
-            request,
-            "layer_uploader/upload.html",
-            upload_flow_context(
-                request,
-                error=client_message(request, "lu_err_shapefile_not_found"),
-            ),
-        )
-
-    details = _shapefile_details(shp_path)
-    normalized_epsg = coerce_epsg(details["epsg"])
-
-    if request.method == "POST":
-        try:
-            new_features_data = find_new_features_against_riyadh_roads(shp_path)
-        except Exception:
-            logger.exception("Layer validate against road network failed")
-            return render(
-                request,
-                "layer_uploader/validate.html",
-                _validate_template_context(
-                    request,
-                    selected,
-                    shp_path,
-                    error=client_message(request, "generic_error"),
-                ),
+                error=client_message(request, "lu_err_nothing_new"),
+                skipped=skipped_summary(request, layer),
             )
-
-        layer = Layer.objects.create(
-            name=selected,
-            uploaded_by=request.user,
-            srid=normalized_epsg,
-            total_features=details["count"],
-            new_features=len(new_features_data),
-            status=Layer.Status.DRAFT,
-        )
-
-        _bulk_create_staged_features(layer, request.user, new_features_data)
-
-        return redirect("layer_review", layer_id=layer.pk)
-
-    return render(
-        request,
-        "layer_uploader/validate.html",
-        _validate_template_context(request, selected, shp_path),
-    )
+        details = describe_shapefile(path)
+    except UploadError as exc:
+        return _upload_page(request, error=client_message(request, exc.message_key))
+    details["epsg"] = details["epsg"] or client_message(request, "lu_epsg_not_defined")
+    return render(request, "layer_uploader/validate.html", upload_flow_context(request, **details))
 
 
 @uploader_page
 def success_view(request):
+    def count(name: str) -> int:
+        value = request.GET.get(name, "")
+        return int(value) if value.isdecimal() and len(value) < 10 else 0
+
     return render(
         request,
         "layer_uploader/success.html",
         upload_flow_context(
             request,
             map_url=home_url(request.user),
-            auto_published=request.GET.get("auto_published") == "1",
-            submitted_to_manager=request.GET.get("submitted") == "1",
+            published=count("published"),
+            already_on_map=count("already_on_map"),
+            submitted=count("submitted"),
         ),
     )
+
+
+@uploader_page
+@require_http_methods(["POST"])
+def discard_layer_view(request, layer_id):
+    """Delete an unfinished upload. Submitted layers stay."""
+    layer = visible_layer_or_404(request.user, layer_id)
+    deleted, _ = Layer.objects.filter(pk=layer.pk, status=Layer.Status.DRAFT).delete()
+    key = "lu_draft_discarded" if deleted else "lu_err_already_submitted"
+    messages.info(request, client_message(request, key))
+    return redirect("upload")
 
 
 @uploader_page
@@ -395,21 +294,23 @@ def review_action_view(request, layer):
 def submit_layer_view(request, layer):
     try:
         result = submit_layer(layer, request.user)
-    except LayerPublishFailed as exc:
-        return json_detail_error(
-            request,
-            exc=exc,
-            status=500,
-            message_key="toast_couldnt_submit",
-        )
     except ValueError as exc:
         return JsonResponse({"detail": _domain_detail(request, exc)}, status=400)
-    except Exception as exc:
+    except RoadEditError as exc:
         return json_detail_error(
-            request,
-            exc=exc,
-            status=500,
-            message_key="toast_couldnt_submit",
+            request, status=exc.status, message_key=exc.message_key, log=False
         )
-
-    return _submit_success_response(result)
+    except Exception as exc:
+        return json_detail_error(request, exc=exc, message_key="toast_couldnt_submit")
+    counts = {
+        "published": result.published,
+        "already_on_map": result.already_on_map,
+        "submitted": result.submitted,
+    }
+    return JsonResponse(
+        {
+            "ok": True,
+            "tiles_version": result.tiles_version,
+            "redirect_url": f"{reverse('success')}?{urlencode(counts)}",
+        }
+    )

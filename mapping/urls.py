@@ -12,7 +12,7 @@ urlpatterns = [
     path('api/save-line-edit/', views.save_line_edit_request, name='save_line_edit'),
     path('api/riyadh-road-search/', views.riyadh_road_search, name='riyadh_road_search'),
     path('api/request/delete/', views.create_delete_request, name='create_delete_request'),
-    path('api/riyadh-road/<int:road_gid>/', views.get_riyadh_road_details, name='get_riyadh_road_details'),
+    path('api/riyadh-road/<int:road_id>/', views.get_riyadh_road_details, name='get_riyadh_road_details'),
     path('api/my-edit-requests/', views.list_my_edit_requests, name='list_my_edit_requests'),
     path(
         'api/manager-review-history/',

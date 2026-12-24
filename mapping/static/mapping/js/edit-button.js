@@ -271,6 +271,7 @@
             window.hideRiyadhGeometryEditToolbar();
         }
         hideZoomGate();
+        stopMapEditing();
         currentTool = null;
         updateDrawRoadToolButton();
         if (typeof window.syncRoadPanelEditModeUI === 'function') {
@@ -288,9 +289,24 @@
         }
     }
 
-    function activateDrawRoadTool() {
-        currentTool = 'line';
-        updateDrawRoadToolButton();
+    /** Leaving edit mode ends a reshape and drops a road that is still being drawn. */
+    function stopMapEditing() {
+        if (window.roadGeometryEdit && window.__roadGeometryEditActiveId != null) {
+            window.roadGeometryEdit.stop();
+        }
+        const terraDrawInstance = getTerraDraw();
+        if (!terraDrawInstance || terraDrawInstance.getMode() !== 'linestring') {
+            return;
+        }
+        terraDrawInstance.setMode('select');
+        const lineId = window.lineDrawingHandler.getCurrentLineId();
+        const finished = terraDrawInstance.getSnapshot().some(function(f) { return f.id === lineId; });
+        if (!finished) {
+            window.clearDraftLineDrawingFromMap();
+        }
+    }
+
+    function getTerraDraw() {
         let terraDrawInstance = null;
         if (window.lineDrawingHandler && typeof window.lineDrawingHandler.getDrawInstance === 'function') {
             terraDrawInstance = window.lineDrawingHandler.getDrawInstance();
@@ -298,6 +314,13 @@
         if (!terraDrawInstance && typeof draw !== 'undefined' && draw && typeof draw.getTerraDrawInstance === 'function') {
             terraDrawInstance = draw.getTerraDrawInstance();
         }
+        return terraDrawInstance;
+    }
+
+    function activateDrawRoadTool() {
+        currentTool = 'line';
+        updateDrawRoadToolButton();
+        const terraDrawInstance = getTerraDraw();
         if (!terraDrawInstance) {
             return;
         }

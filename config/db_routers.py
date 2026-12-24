@@ -16,7 +16,5 @@ class RiyadhRoadsRouter:
         return None
 
     def allow_migrate(self, db, app_label, model_name=None, **hints) -> Optional[bool]:
-        if app_label == "mapping" and model_name == "riyadhroad":
-            return db == "riyadh_roads"
-        return None
-
+        # geo_infra owns the road database, so no migration of this app may touch it.
+        return False if db == "riyadh_roads" else None

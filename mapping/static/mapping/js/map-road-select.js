@@ -2,101 +2,25 @@
 (function (global) {
     'use strict';
 
-    var shared = global.RiyadhRoadShared || {};
-
-    function firstNonEmptyString() {
-        for (var i = 0; i < arguments.length; i++) {
-            var s = arguments[i];
-            if (s == null) {
-                continue;
-            }
-            var t = String(s).trim();
-            if (t !== '') {
-                return t;
-            }
-        }
-        return '';
+    function uiT(key, fallback) {
+        return typeof global.uiT === 'function' ? global.uiT(key, fallback) : fallback;
     }
 
-    function mergeTilePropsIntoRoad(road, tileProps) {
-        if (!road || !tileProps) {
-            return road;
-        }
-        var fd = road.fields_data || {};
-        var tName = firstNonEmptyString(tileProps.name, tileProps.Name, tileProps.NAME);
-        var tRef = firstNonEmptyString(tileProps.ref, tileProps.Ref, tileProps.REF);
-        if (!String(fd.name || '').trim() && tName) {
-            fd.name = tName;
-        }
-        if (!String(fd.ref || '').trim() && tRef) {
-            fd.ref = tRef;
-        }
-        road.fields_data = fd;
-        return road;
-    }
-
-    function buildTagsFromFields(fieldsData) {
-        if (typeof shared.buildRiyadhRoadTagsFromFields === 'function') {
-            return shared.buildRiyadhRoadTagsFromFields(fieldsData);
-        }
-        return [];
-    }
-
-    function snapshotOriginalState(roadId, road) {
-        try {
-            if (!global.riyadhRoadOriginalState) {
-                global.riyadhRoadOriginalState = {};
-            }
-            var fd = road.fields_data || {};
-            var originalLabel = road.current_feature_label || road.feature_type || 'Line';
-            global.riyadhRoadOriginalState[String(roadId)] = {
-                feature_label: originalLabel,
-                geometry: road.geometry ? JSON.parse(JSON.stringify(road.geometry)) : null,
-                fields_data: fd && typeof fd === 'object' ? JSON.parse(JSON.stringify(fd)) : {},
-                tags_data: Array.isArray(road.tags_data) ? JSON.parse(JSON.stringify(road.tags_data)) : [],
-            };
-            road._original_feature_label = originalLabel;
-        } catch (e) {}
-    }
-
-    function showRoadInEditor(road, options) {
-        if (global.lineDrawingHandler && typeof global.lineDrawingHandler.showRiyadhRoadAsLineFeature === 'function') {
-            global.lineDrawingHandler.showRiyadhRoadAsLineFeature(road, options || {});
-        }
-    }
-
-    function maybeResumeGeometryEdit() {
-        if (
-            global.__roadGeometryEditActiveId != null &&
-            global.roadGeometryEdit &&
-            typeof global.roadGeometryEdit.startFromRiyadhContext === 'function'
-        ) {
-            setTimeout(function () {
-                try {
-                    global.roadGeometryEdit.startFromRiyadhContext();
-                } catch (e) {}
-            }, 0);
-        }
+    function failure(key, fallback) {
+        return { success: false, message: uiT(key, fallback) };
     }
 
     /**
+     * Load a road from the server and show it in the side panel.
      * @param {number} roadId - Network id from vector tiles (`id` column).
-     * @param {object} [tileProps] - Optional feature properties from a tile click.
      * @param {{ enterEditMode?: boolean }} [options] - Pass true to enable map edit mode when opening.
      * @returns {Promise<{success: boolean, road?: object, message?: string}>}
      */
-    async function openRiyadhRoadById(roadId, tileProps, options) {
-        var opts = options || {};
-        var enterEditMode = opts.enterEditMode === true;
-        var idNum = roadId != null ? parseInt(String(roadId), 10) : NaN;
-        if (!idNum || Number.isNaN(idNum)) {
-            return {
-                success: false,
-                message:
-                    typeof global.uiT === 'function'
-                        ? global.uiT('road_invalid_id', 'Invalid road id.')
-                        : 'Invalid road id.',
-            };
+    async function openRiyadhRoadById(roadId, options) {
+        var enterEditMode = !!(options && options.enterEditMode);
+        var idNum = parseInt(String(roadId), 10);
+        if (!idNum) {
+            return failure('road_invalid_id', 'Invalid road id.');
         }
 
         if (typeof global.setRiyadhRoadSelectedId === 'function') {
@@ -107,64 +31,70 @@
         }
 
         try {
-            var resp = await window.apiFetch('/mapping/api/riyadh-road/' + idNum + '/');
-            if (!resp.ok) {
-                return {
-                    success: false,
-                    message:
-                        typeof global.uiT === 'function'
-                            ? global.uiT('road_not_found', 'Road not found.')
-                            : 'Road not found.',
-                };
+            var road = await fetchRoad(idNum);
+            if (!road) {
+                return failure('road_not_found', 'Road not found.');
             }
-            var data = await resp.json();
-            if (!data || !data.success || !data.road) {
-                var roadFallback =
-                    typeof global.uiT === 'function'
-                        ? global.uiT('road_not_found', 'Road not found.')
-                        : 'Road not found.';
-                return {
-                    success: false,
-                    message:
-                        typeof window.safeUserMessage === 'function'
-                            ? window.safeUserMessage(data, roadFallback)
-                            : roadFallback,
-                };
-            }
-
-            var road = mergeTilePropsIntoRoad(data.road, tileProps || null);
-            if (typeof shared.normalizeRiyadhRoadTags === 'function') {
-                shared.normalizeRiyadhRoadTags(road);
-            } else {
-                road.tags_data = buildTagsFromFields(road.fields_data);
-            }
-            snapshotOriginalState(idNum, road);
-
-            global.selectedRiyadhRoad = road;
-            global.approvedLineBeingEdited = road;
-            showRoadInEditor(road, { enterEditMode: enterEditMode });
-            if (enterEditMode) {
-                maybeResumeGeometryEdit();
-            }
-
-            try {
-                global.dispatchEvent(new CustomEvent('map:selectionChanged'));
-            } catch (eNotify) {}
-
+            showRoad(road, enterEditMode);
             return { success: true, road: road };
         } catch (err) {
-            return {
-                success: false,
-                message:
-                    typeof global.uiT === 'function'
-                        ? global.uiT(
-                              'road_load_failed',
-                              'Could not load road details.'
-                          )
-                        : 'Could not load road details.',
-            };
+            return failure('road_load_failed', 'Could not load road details.');
         }
     }
 
+    /** The road as it is saved now, or null when it no longer exists. */
+    async function fetchRoad(roadId) {
+        var resp = await global.apiFetch('/mapping/api/riyadh-road/' + roadId + '/');
+        if (resp.status === 404) {
+            return null;
+        }
+        var data = await resp.json();
+        if (!resp.ok || !data.success) {
+            throw new Error('Road details failed');
+        }
+        // The shape as saved, shown as "Before" while the road is reshaped.
+        data.road.saved_geometry = data.road.geometry;
+        return data.road;
+    }
+
+    function showRoad(road, enterEditMode) {
+        global.selectedRiyadhRoad = road;
+        global.approvedLineBeingEdited = road;
+        global.lineDrawingHandler.showRiyadhRoadAsLineFeature(road, {
+            enterEditMode: enterEditMode,
+        });
+    }
+
+    function isOnlyViewing() {
+        return !global.managerApprovalReviewActive && !global.isMapEditModeActive();
+    }
+
+    /** Someone else changed the network: update the open road, unless this user is editing it. */
+    async function refreshOpenRiyadhRoad() {
+        var open = global.selectedRiyadhRoad;
+        if (!open || !isOnlyViewing()) {
+            return;
+        }
+        var road = await fetchRoad(open.riyadh_road_id);
+        if (global.selectedRiyadhRoad !== open || !isOnlyViewing()) {
+            return;
+        }
+        if (!road) {
+            global.clearMapRoadSelection();
+        } else if (
+            road.road_version !== open.road_version ||
+            road.road_closure !== open.road_closure
+        ) {
+            var panel = document.getElementById('editSidePanel');
+            var collapsed = panel.classList.contains('msp-is-closed');
+            showRoad(road, false);
+            if (collapsed) {
+                global.applyMapSidePanelOpen(false);
+            }
+        }
+        global.dispatchEvent(new CustomEvent('pendingRoadLocks:refresh'));
+    }
+
+    global.refreshOpenRiyadhRoad = refreshOpenRiyadhRoad;
     global.openRiyadhRoadById = openRiyadhRoadById;
-})(typeof window !== 'undefined' ? window : this);
+})(window);

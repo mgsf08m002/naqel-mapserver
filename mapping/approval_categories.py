@@ -1,29 +1,10 @@
-"""Approval queue categories for pending road edit requests."""
+"""Categories of road edits, shown in the review queue and the edit lists."""
 
 from __future__ import annotations
-
-from .riyadh_fclass import feature_label_from_riyadh_fclass
-from .riyadh_fields import (
-    RIYADH_FIELDS_NON_REVIEWABLE,
-    RIYADH_FIELDS_OMIT_FROM_TAGS,
-    normalized_field,
-    road_attributes_match,
-)
 
 EDIT_TYPE_DELETE = "DELETE"
 EDIT_TYPE_LAYER_UPLOAD = "Layer Upload"
 UPLOAD_SHAPEFILE_FIELD_KEY = "layer_name"
-
-CATEGORY_PRIORITY = (
-    "layer_upload",
-    "delete_road",
-    "new_road",
-    "new_road_geometry",
-    "change_road_label",
-    "add_road_label",
-    "new_feature_type",
-    "road_attribute_edit",
-)
 
 CATEGORY_LABELS = {
     "layer_upload": "Layer Upload",
@@ -48,162 +29,35 @@ EDIT_FILTER_CATEGORIES = (
 )
 
 
-def _detect_feature_type_change(req, road, fields_data: dict) -> bool:
-    proposed_label = normalized_field(req.current_feature_label)
-    original_label = normalized_field(fields_data.get("_original_feature_label"))
-    if not original_label and road is not None:
-        original_label = normalized_field(feature_label_from_riyadh_fclass(getattr(road, "fclass", None)))
-    if original_label != proposed_label:
-        return True
-    if road is not None and fields_data.get("fclass") is not None:
-        return normalized_field(fields_data.get("fclass")) != normalized_field(getattr(road, "fclass", ""))
-    return False
+def road_change_category(*, reshaped: bool, renamed: bool, had_name: bool, retyped: bool) -> str:
+    """The main category of an edit to an existing road; a closure alone is an attribute edit."""
+    if reshaped:
+        return "new_road_geometry"
+    if renamed:
+        return "change_road_label" if had_name else "add_road_label"
+    if retyped:
+        return "new_feature_type"
+    return "road_attribute_edit"
 
 
-def _detect_label_flags(road, fields_data: dict) -> tuple[bool, bool]:
-    """Return (add_label, change_label) from road name before vs after."""
-    proposed_name = normalized_field(fields_data.get("name"))
-    original_name = normalized_field(fields_data.get("_original_road_name"))
-    if not original_name and road is not None:
-        original_name = normalized_field(getattr(road, "name", ""))
-    if proposed_name and not original_name:
-        return True, False
-    if original_name and proposed_name and original_name != proposed_name:
-        return False, True
-    return False, False
+def is_layer_upload_request(request) -> bool:
+    return request.request_category == "layer_upload" or bool(request.layer_upload_feature_id)
 
 
-_SKIP_EXTRA_FIELDS = RIYADH_FIELDS_NON_REVIEWABLE | RIYADH_FIELDS_OMIT_FROM_TAGS | {
-    "shape_length", UPLOAD_SHAPEFILE_FIELD_KEY, "layer_id",
-}
+def is_delete_road_request(request) -> bool:
+    return request.request_category == "delete_road" or request.edit_type == EDIT_TYPE_DELETE
 
 
-def _extra_fields_require_review(fields_data: dict) -> bool:
-    for key, value in (fields_data or {}).items():
-        if key.startswith("_") or key in _SKIP_EXTRA_FIELDS:
-            continue
-        if value not in (None, "", [], {}):
-            return True
-    return False
-
-
-def _tags_match_client(tags_data, fields_data: dict) -> bool:
-    """Match sidebar tag list to mirrored field keys (same rules as manager review)."""
-    skip = RIYADH_FIELDS_OMIT_FROM_TAGS
-    canon_pairs = []
-    for key, value in (fields_data or {}).items():
-        if key in skip or key.startswith("_"):
-            continue
-        if value in (None, "", [], {}):
-            continue
-        canon_pairs.append((key, str(value)))
-    canon_pairs.sort()
-    client_pairs = sorted(
-        (t.get("key"), str(t.get("value", "")))
-        for t in (tags_data or [])
-        if t.get("key") not in skip
-    )
-    return tuple(canon_pairs) == tuple(client_pairs)
-
-
-def _detect_geometry_change(req) -> bool:
-    if bool(req.geometry_changed):
-        return True
-    original = req.original_geometry
-    geometry = req.geometry
-    if original and geometry:
-        from .views import _geometries_equivalent_wgs84
-
-        return not _geometries_equivalent_wgs84(original, geometry)
-    return False
-
-
-def _detect_attribute_change(req, road, fields_data: dict) -> bool:
-    """Tags, relations, or Add field values - not geometry, feature type, or road label."""
-    if req.relations_data:
-        return True
-    if _extra_fields_require_review(fields_data):
-        return True
-    tags = req.tags_data or []
-    if tags and not _tags_match_client(tags, fields_data):
-        return True
-    if road is None:
-        return False
-    return not road_attributes_match(fields_data, road)
-
-
-def is_layer_upload_request(req) -> bool:
-    if (getattr(req, "request_category", None) or "").strip() == "layer_upload":
-        return True
-    if getattr(req, "layer_upload_feature_id", None):
-        return True
-    return (req.edit_type or "").strip().lower() == EDIT_TYPE_LAYER_UPLOAD.lower()
-
-
-def is_delete_road_request(req) -> bool:
-    if (getattr(req, "request_category", None) or "").strip() == "delete_road":
-        return True
-    return (req.edit_type or "").upper() == EDIT_TYPE_DELETE
+def request_category_key(request) -> str:
+    """The stored category; rows from before it was stored are classified by what they are."""
+    if request.request_category:
+        return request.request_category
+    if is_layer_upload_request(request):
+        return "layer_upload"
+    if is_delete_road_request(request):
+        return "delete_road"
+    return "road_attribute_edit" if request.is_riyadh_road else "new_road"
 
 
 def category_label_for_key(key: str) -> str:
     return CATEGORY_LABELS.get(key, CATEGORY_LABELS["road_attribute_edit"])
-
-
-def resolve_request_category_key(req, road=None) -> str:
-    """Always classify from current row data (fixes stale stored categories in the UI)."""
-    return classify_approval_request(req, road=road)["key"]
-
-
-def create_pending_road_edit_request(*, road=None, **kwargs):
-    """Create a pending request with ``request_category`` stored on the row."""
-    from .models import LineEditRequest
-
-    instance = LineEditRequest(**kwargs)
-    instance.request_category = classify_approval_request(instance, road=road)["key"]
-    instance.save()
-    return instance
-
-
-def classify_approval_request(req, road=None) -> dict:
-    """
-    Return {key, label} for the primary approval category.
-
-    ``road`` may be a pre-fetched RiyadhRoad when listing many pending rows.
-    """
-    if is_layer_upload_request(req):
-        return {"key": "layer_upload", "label": CATEGORY_LABELS["layer_upload"]}
-
-    if is_delete_road_request(req):
-        return {"key": "delete_road", "label": CATEGORY_LABELS["delete_road"]}
-
-    if not req.is_riyadh_road or req.riyadh_road_id is None:
-        return {"key": "new_road", "label": CATEGORY_LABELS["new_road"]}
-
-    fields_data = req.fields_data if isinstance(req.fields_data, dict) else {}
-
-    add_label, change_label = _detect_label_flags(road, fields_data)
-    feat_changed = _detect_feature_type_change(req, road, fields_data)
-    geom_changed = _detect_geometry_change(req)
-    attr_changed = _detect_attribute_change(req, road, fields_data)
-
-    flags: set[str] = set()
-    if change_label:
-        flags.add("change_road_label")
-    if add_label:
-        flags.add("add_road_label")
-    if feat_changed:
-        flags.add("new_feature_type")
-    if geom_changed:
-        flags.add("new_road_geometry")
-    if attr_changed:
-        flags.add("road_attribute_edit")
-
-    if not flags:
-        flags.add("road_attribute_edit")
-
-    for key in CATEGORY_PRIORITY:
-        if key in flags:
-            return {"key": key, "label": CATEGORY_LABELS[key]}
-
-    return {"key": "road_attribute_edit", "label": CATEGORY_LABELS["road_attribute_edit"]}

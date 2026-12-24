@@ -20,6 +20,7 @@
 {% block upload_flow_body %}
 <div class="lu-layout">
   <div class="lu-main">
+    {% include 'layer_uploader/includes/skipped_roads.html' %}
     <form method="post" enctype="multipart/form-data" class="lu-form">
       {% csrf_token %}
       {% include 'layer_uploader/includes/file_picker.html' %}
@@ -28,6 +29,8 @@
 
     {% if shapefiles %}
     {% include 'layer_uploader/includes/detected_layers.html' %}
+    {% elif drafts %}
+    {% include 'layer_uploader/includes/unfinished_uploads.html' %}
     {% endif %}
   </div>
 

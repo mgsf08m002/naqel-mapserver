@@ -775,7 +775,7 @@ map.on('load', () => {
                     if (typeof window.endRiyadhPostSaveOverlayBridge === 'function') {
                         window.endRiyadhPostSaveOverlayBridge();
                     }
-                    reapplyRiyadhRoadLiveFeatureStates();
+                    dropRiyadhRoadLiveFeatureStates();
                     syncPublicRoadBasemapVisibility();
                 } catch (eFinish) {}
             }
@@ -885,7 +885,19 @@ map.on('load', () => {
                 } catch (eR) {}
             }
 
-            window.reapplyRiyadhRoadLiveFeatureStates = reapplyRiyadhRoadLiveFeatureStates;
+            /** Fresh tiles carry the current types and closures; only the open road keeps its draft. */
+            function dropRiyadhRoadLiveFeatureStates() {
+                Object.keys(window.__riyadhRoadDbFclassById).forEach(function(k) {
+                    window.clearRiyadhRoadDbFclassFromDatabase(k);
+                });
+                Object.keys(window.__riyadhRoadDbClosureById).forEach(function(k) {
+                    window.clearRiyadhRoadDbClosureFromDatabase(k);
+                });
+                if (typeof window.syncRiyadhRoadMapOverlayFromContext === 'function') {
+                    window.syncRiyadhRoadMapOverlayFromContext();
+                }
+                reapplyRiyadhRoadLayerPaintStates();
+            }
 
             window.__riyadhTileSelectionSuppressed = false;
             window.__riyadhTileSelectionFeatureLabel = '';
@@ -1382,7 +1394,7 @@ map.on('load', () => {
                                 }
 
                                 if (typeof window.openRiyadhRoadById === 'function') {
-                                    await window.openRiyadhRoadById(roadId, props, { enterEditMode: false });
+                                    await window.openRiyadhRoadById(roadId, { enterEditMode: false });
                                 }
                             } catch (err) {
                             }

@@ -230,7 +230,7 @@
             typeof window.openRiyadhRoadById === 'function';
         if (mapReady) {
             Promise.resolve(
-                window.openRiyadhRoadById(roadId, null, {
+                window.openRiyadhRoadById(roadId, {
                     enterEditMode: false,
                 })
             )

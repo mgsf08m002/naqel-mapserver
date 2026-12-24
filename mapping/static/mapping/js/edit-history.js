@@ -1,28 +1,43 @@
+/** My Edits and Review History: filters and a list that loads one page at a time. */
 (function () {
     'use strict';
 
-    var root = document.getElementById('review-history-root');
+    var root = document.querySelector('.eh-page');
     if (!root) return;
 
-    var apiUrl = root.getAttribute('data-api-url') || '/mapping/api/manager-review-history/';
-    var mapBaseUrl = root.getAttribute('data-map-url') || '/manager/';
+    /** "my-edits" or "review-history": the page's element ids start with it. */
+    var page = root.id.replace('-root', '');
+    var isReviewHistory = page === 'review-history';
+    var textPrefix = isReviewHistory ? 'rh_' : 'me_';
 
-    var loadingEl = document.getElementById('review-history-loading');
-    var emptyEl = document.getElementById('review-history-empty');
-    var listEl = document.getElementById('review-history-list');
-    var tableBodyEl = document.getElementById('review-history-table-body');
-    var countEl = document.getElementById('review-history-count');
-    var countValueEl = document.getElementById('review-history-count-value');
-    var scopeRoot = document.getElementById('review-history-scope');
-    var statusRoot = document.getElementById('review-history-status-filters');
-    var categoryRoot = document.getElementById('review-history-category-filters');
-    var startDateEl = document.getElementById('review-history-start-date');
-    var endDateEl = document.getElementById('review-history-end-date');
-    var clearBtn = document.getElementById('review-history-clear-filters');
+    var apiUrl = root.getAttribute('data-api-url');
+    var mapBaseUrl = root.getAttribute('data-map-url');
 
-    var activeScope = 'all';
+    function byId(name) {
+        return document.getElementById(page + '-' + name);
+    }
+
+    var loadingEl = byId('loading');
+    var emptyEl = byId('empty');
+    var listEl = byId('list');
+    var tableBodyEl = byId('table-body');
+    var countEl = byId('count');
+    var countValueEl = byId('count-value');
+    var loadMoreBtn = byId('load-more');
+    var scopeRoot = byId('scope');
+    var statusRoot = byId('status-filters');
+    var categoryRoot = byId('category-filters');
+    var startDateEl = byId('start-date');
+    var endDateEl = byId('end-date');
+    var clearBtn = byId('clear-filters');
+
     var activeStatus = '';
     var activeCategories = [];
+    var activeScope = 'all';
+    /** Edits on the page by id, so an edit that moved between pages is shown once. */
+    var shownIds = {};
+    var nextOffset = 0;
+    var latestRequest = 0;
 
     var CAT_FALLBACKS = {
         layer_upload: 'Layer Upload',
@@ -42,6 +57,10 @@
         return fallback != null ? fallback : key;
     }
 
+    function pageText(key, fallback) {
+        return uiT(textPrefix + key, fallback);
+    }
+
     function escapeHtml(s) {
         if (s == null) return '';
         return String(s)
@@ -58,9 +77,10 @@
         return iso || '-';
     }
 
-    function submitterLabel(item) {
-        if (!item.requester) return '-';
-        return item.requester.name || item.requester.username || '-';
+    /** The other person in the edit: who sent it, or who reviewed it. */
+    function personLabel(item) {
+        var person = isReviewHistory ? item.requester : item.reviewer;
+        return (person && (person.name || person.username)) || '-';
     }
 
     function categoryLabel(item) {
@@ -68,7 +88,7 @@
         var fallback =
             item.request_category_label ||
             CAT_FALLBACKS[key] ||
-            uiT('rh_edit_fallback', 'Edit');
+            pageText('edit_fallback', 'Edit');
         if (!key) {
             return fallback;
         }
@@ -76,11 +96,14 @@
     }
 
     function statusLabel(status) {
+        if (status === 'pending') {
+            return pageText('status_pending', 'Pending');
+        }
         if (status === 'rejected') {
-            return uiT('rh_status_rejected', 'Rejected');
+            return pageText('status_rejected', 'Rejected');
         }
         if (status === 'approved') {
-            return uiT('rh_status_approved', 'Approved');
+            return pageText('status_approved', 'Approved');
         }
         return status;
     }
@@ -105,7 +128,6 @@
 
     function buildApiUrl() {
         var params = new URLSearchParams();
-        params.set('scope', activeScope);
         if (activeStatus) params.set('status', activeStatus);
         var start = startDateValue();
         var end = endDateValue();
@@ -114,7 +136,9 @@
         activeCategories.forEach(function (category) {
             params.append('category', category);
         });
-        return apiUrl + (apiUrl.indexOf('?') >= 0 ? '&' : '?') + params.toString();
+        if (isReviewHistory) params.set('scope', activeScope);
+        params.set('offset', String(nextOffset));
+        return apiUrl + '?' + params.toString();
     }
 
     function hasActiveFilters() {
@@ -133,7 +157,7 @@
 
     function updateCount(count) {
         if (!countEl || !countValueEl) return;
-        countValueEl.textContent = uiT('rh_count', '{n} edits').replace(
+        countValueEl.textContent = pageText('count', '{n} edits').replace(
             '{n}',
             String(count)
         );
@@ -141,7 +165,6 @@
     }
 
     function setActiveChip(container, btn) {
-        if (!container) return;
         container.querySelectorAll('.eh-chip').forEach(function (chip) {
             chip.classList.toggle('is-active', chip === btn);
         });
@@ -167,12 +190,14 @@
     }
 
     function clearAllFilters() {
-        activeScope = 'all';
         activeStatus = '';
         activeCategories = [];
 
-        if (scopeRoot) setActiveChip(scopeRoot, scopeRoot.querySelector('[data-scope="all"]'));
-        if (statusRoot) setActiveChip(statusRoot, statusRoot.querySelector('[data-status=""]'));
+        setActiveChip(statusRoot, statusRoot.querySelector('[data-status=""]'));
+        if (scopeRoot) {
+            activeScope = 'all';
+            setActiveChip(scopeRoot, scopeRoot.querySelector('[data-scope="all"]'));
+        }
         if (startDateEl) startDateEl.value = '';
         if (endDateEl) endDateEl.value = '';
         syncCategoryChips();
@@ -185,13 +210,13 @@
         var title =
             String(item.road_name || '').trim() ||
             uiT('unnamed_road', 'Unnamed Road');
-        var status = item.status || 'approved';
+        var status = item.status || 'pending';
         var featureType = String(item.current_feature_label || '').trim();
         if (featureType && typeof window.displayFeatureTypeLabel === 'function') {
             featureType = window.displayFeatureTypeLabel(featureType);
         }
         var subtitle = item.shapefile_name
-            ? uiT('rh_layer_prefix', 'Layer: {name}').replace(
+            ? pageText('layer_prefix', 'Layer: {name}').replace(
                   '{name}',
                   String(item.shapefile_name)
               )
@@ -205,7 +230,7 @@
             row.setAttribute('tabindex', '0');
             row.setAttribute(
                 'aria-label',
-                uiT('rh_open_road_aria', 'Open approved road on map: {name}').replace(
+                pageText('open_road_aria', 'Open approved road on map: {name}').replace(
                     '{name}',
                     title
                 )
@@ -241,8 +266,8 @@
             '<span class="eh-row__date">' +
             formatDate(item.created_at) +
             '</span>' +
-            '<span class="eh-row__submitter">' +
-            escapeHtml(submitterLabel(item)) +
+            '<span class="eh-row__person">' +
+            escapeHtml(personLabel(item)) +
             '</span>';
 
         if (clickable) {
@@ -266,64 +291,74 @@
         return row;
     }
 
-    function renderList(items) {
-        if (!tableBodyEl) return;
-        tableBodyEl.innerHTML = '';
-        items.forEach(function (item) {
-            tableBodyEl.appendChild(buildRow(item));
-        });
-    }
-
     function showEmpty(message) {
         setViewState('empty');
-        if (emptyEl && message) {
-            var msg = emptyEl.querySelector('p');
-            if (msg) msg.textContent = message;
-        }
+        emptyEl.querySelector('p').textContent = message;
         updateCount(0);
     }
 
-    function showList(items) {
-        renderList(items);
+    function showPage(data) {
+        data.requests.forEach(function (item) {
+            if (!shownIds[item.id]) {
+                shownIds[item.id] = true;
+                tableBodyEl.appendChild(buildRow(item));
+            }
+        });
+        nextOffset += data.requests.length;
+        loadMoreBtn.hidden = !data.has_more;
         setViewState('list');
-        updateCount(items.length);
+        updateCount(data.total);
     }
 
-    function fetchItems() {
-        setViewState('loading');
-
+    function loadPage() {
+        var request = ++latestRequest;
+        var firstPage = nextOffset === 0;
+        loadMoreBtn.disabled = true;
         window.apiFetch(buildApiUrl())
             .then(function (res) {
-                return res.json().then(function (data) {
-                    return { ok: res.ok, data: data };
-                });
+                return res.json();
             })
-            .then(function (result) {
-                if (!result.ok || !result.data || !result.data.success) {
+            .then(function (data) {
+                if (request !== latestRequest) return;
+                if (!data.success) {
                     throw new Error('load_failed');
                 }
-                var items = result.data.requests || [];
-                if (!items.length) {
-                    showEmpty(uiT('rh_empty', 'No edits match these filters.'));
+                if (data.total === 0) {
+                    showEmpty(pageText('empty', 'No edits match these filters.'));
                     return;
                 }
-                showList(items);
+                showPage(data);
             })
             .catch(function () {
-                var emptyMsg = uiT('toast_couldnt_load', "Couldn't load");
-                showEmpty(emptyMsg);
-                if (countEl) countEl.hidden = true;
-                if (window.notify && typeof window.notify.tryShow === 'function') {
-                    window.notify.tryShow(emptyMsg, 'error');
+                if (request !== latestRequest) return;
+                var message = uiT('toast_couldnt_load', "Couldn't load");
+                if (firstPage) {
+                    showEmpty(message);
+                    countEl.hidden = true;
                 }
+                window.notify.tryShow(message, 'error');
+            })
+            .finally(function () {
+                if (request === latestRequest) loadMoreBtn.disabled = false;
             });
     }
+
+    /** Start over from the first page, after opening the page or changing a filter. */
+    function fetchItems() {
+        nextOffset = 0;
+        shownIds = {};
+        tableBodyEl.innerHTML = '';
+        setViewState('loading');
+        loadPage();
+    }
+
+    loadMoreBtn.addEventListener('click', loadPage);
 
     if (scopeRoot) {
         scopeRoot.addEventListener('click', function (e) {
             var btn = e.target.closest('[data-scope]');
             if (!btn) return;
-            activeScope = btn.getAttribute('data-scope') || 'all';
+            activeScope = btn.getAttribute('data-scope');
             setActiveChip(scopeRoot, btn);
             syncClearButton();
             fetchItems();

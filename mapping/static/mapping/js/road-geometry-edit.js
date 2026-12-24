@@ -3,7 +3,8 @@
 
     var vertexMarkers = [];
     var midpointMarkers = [];
-    var workingCoords = null;
+    /** All parts of the road being reshaped, as [lng, lat] points. */
+    var workingParts = null;
     var roadId = null;
     var mapInstance = null;
     var dblClickHandler = null;
@@ -65,38 +66,10 @@
         return typeof map !== 'undefined' ? map : null;
     }
 
-    function extractEditableCoordsWgs84(geom) {
-        if (window.GeometryNormalize && window.GeometryNormalize.extractEditableLineCoordsWgs84) {
-            return window.GeometryNormalize.extractEditableLineCoordsWgs84(geom);
-        }
-        return null;
-    }
-
-    function normalizeGeometry(geom) {
-        if (window.GeometryNormalize && window.GeometryNormalize.normalizeToLineStringGeometry) {
-            return window.GeometryNormalize.normalizeToLineStringGeometry(geom);
-        }
-        return null;
-    }
-
-    function buildLineStringGeoJson() {
-        if (!workingCoords || workingCoords.length < 2) {
-            return null;
-        }
-        return {
-            type: 'LineString',
-            coordinates: workingCoords.map(function(c) {
-                return [Number(c[0]), Number(c[1])];
-            })
-        };
-    }
-
     function currentFeatureLabel() {
         var label = 'Line';
         if (window.approvedLineBeingEdited) {
-            label = window.approvedLineBeingEdited.current_feature_label
-                || window.approvedLineBeingEdited.feature_type
-                || label;
+            label = window.approvedLineBeingEdited.current_feature_label || label;
         } else if (window.lineDrawingHandler && typeof window.lineDrawingHandler.getCurrentFeatureLabel === 'function') {
             label = window.lineDrawingHandler.getCurrentFeatureLabel();
         }
@@ -170,30 +143,43 @@
         host.appendChild(svg);
     }
 
+    function workingGeometry() {
+        return window.GeometryNormalize.fromParts(workingParts);
+    }
+
+    /** Call fn(part, index) for each stretch between two points, in marker order. */
+    function forEachSegment(fn) {
+        workingParts.forEach(function(part) {
+            for (var i = 0; i < part.length - 1; i++) {
+                fn(part, i);
+            }
+        });
+    }
+
+    function segmentMidpoint(part, index) {
+        var a = part[index];
+        var b = part[index + 1];
+        return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    }
+
     function pushMapVisualizationOnly() {
-        var lineGeom = buildLineStringGeoJson();
-        if (!lineGeom) {
+        var geometry = workingGeometry();
+        if (!geometry) {
             return;
         }
         if (typeof window.setSelectedOverlayGeometry === 'function') {
-            window.setSelectedOverlayGeometry(lineGeom);
+            window.setSelectedOverlayGeometry(geometry);
         }
-        if (roadId != null && window.lineDrawingHandler && typeof window.lineDrawingHandler.updateRiyadhRoadVisualization === 'function') {
-            window.lineDrawingHandler.updateRiyadhRoadVisualization(roadId, currentFeatureLabel(), lineGeom);
+        if (roadId != null && window.lineDrawingHandler) {
+            window.lineDrawingHandler.updateRiyadhRoadVisualization(roadId, currentFeatureLabel(), geometry);
         }
-        var mi;
-        if (workingCoords && midpointMarkers.length === workingCoords.length - 1) {
-            for (mi = 0; mi < midpointMarkers.length; mi++) {
-                var a = workingCoords[mi];
-                var b = workingCoords[mi + 1];
-                try {
-                    midpointMarkers[mi].setLngLat({
-                        lng: (a[0] + b[0]) / 2,
-                        lat: (a[1] + b[1]) / 2
-                    });
-                } catch (e) {}
+        var marker = 0;
+        forEachSegment(function(part, index) {
+            if (midpointMarkers[marker]) {
+                midpointMarkers[marker].setLngLat(segmentMidpoint(part, index));
             }
-        }
+            marker += 1;
+        });
     }
 
     function cancelScheduledVisualSync() {
@@ -214,34 +200,18 @@
     }
 
     function getStateSnapshot() {
-        if (!workingCoords || workingCoords.length < 2 || roadId == null) {
+        if (!workingParts || roadId == null) {
             return null;
         }
-        return {
-            roadId: roadId,
-            coords: workingCoords.map(function(c) {
-                return [Number(c[0]), Number(c[1])];
-            })
-        };
+        return { roadId: roadId, geometry: workingGeometry() };
     }
 
     function applyStateSnapshot(state) {
-        if (!state || !Array.isArray(state.coords) || state.coords.length < 2) {
+        if (!state || roadId == null || String(state.roadId) !== String(roadId)) {
             return;
         }
-        if (roadId == null) {
-            return;
-        }
-        if (state.roadId != null && String(state.roadId) !== String(roadId)) {
-            return;
-        }
-
-        workingCoords = state.coords.map(function(c) {
-            return [Number(c[0]), Number(c[1])];
-        });
-        cancelScheduledVisualSync();
-        pushStateToGlobals();
-        rebuildMarkers();
+        workingParts = window.GeometryNormalize.lineParts(state.geometry);
+        geometryEdited();
     }
 
     function recordGeometryEditCheckpoint() {
@@ -250,26 +220,33 @@
         }
     }
 
+    /** The user changed the shape: hand it to the rest of the editor and redraw the points. */
+    function geometryEdited() {
+        cancelScheduledVisualSync();
+        pushStateToGlobals();
+        rebuildMarkers();
+    }
+
     function pushStateToGlobals() {
-        var lineGeom = buildLineStringGeoJson();
-        if (!lineGeom) {
+        var geometry = workingGeometry();
+        if (!geometry) {
             return;
         }
 
         if (window.approvedLineBeingEdited) {
             window.approvedLineBeingEdited = Object.assign({}, window.approvedLineBeingEdited, {
-                geometry: lineGeom
+                geometry: geometry
             });
         }
         if (window.selectedRiyadhRoad) {
             window.selectedRiyadhRoad = Object.assign({}, window.selectedRiyadhRoad, {
-                geometry: lineGeom
+                geometry: geometry
             });
         }
 
         var editScreen = document.getElementById('editFeatureScreen');
         if (editScreen) {
-            editScreen.setAttribute('data-request-geometry', JSON.stringify(lineGeom));
+            editScreen.setAttribute('data-request-geometry', JSON.stringify(geometry));
         }
 
         pushMapVisualizationOnly();
@@ -318,27 +295,11 @@
         } catch (e) {}
     }
 
-    function ensureOriginalGhostLayer(mapRef, roadIdKey) {
+    function ensureOriginalGhostLayer(mapRef, savedGeometry) {
         removeOriginalGhostLayer(mapRef);
-        if (!mapRef || roadIdKey == null) {
+        if (!mapRef || !savedGeometry) {
             return;
         }
-        var st =
-            window.riyadhRoadOriginalState &&
-            (window.riyadhRoadOriginalState[String(roadIdKey)] ||
-                window.riyadhRoadOriginalState[roadIdKey]);
-        if (!st || !st.geometry) {
-            return;
-        }
-        var norm = normalizeGeometry(st.geometry);
-        if (!norm || !norm.coordinates || norm.coordinates.length < 2) {
-            return;
-        }
-        var coords = extractEditableCoordsWgs84(norm);
-        if (!coords || coords.length < 2) {
-            return;
-        }
-        var lineGeom = { type: 'LineString', coordinates: coords };
         var beforeId = null;
         try {
             var mlsSel = window.MapLineSelection;
@@ -353,7 +314,7 @@
                 type: 'geojson',
                 data: {
                     type: 'Feature',
-                    geometry: lineGeom,
+                    geometry: savedGeometry,
                     properties: { kind: 'original-snapshot' }
                 }
             });
@@ -488,23 +449,22 @@
         return dx * dx + dy * dy;
     }
 
-    function findInsertionOnLine(coords, click) {
-        var bestI = 0;
-        var bestD = Infinity;
-        var bestPt = null;
-        var i;
-        for (i = 0; i < coords.length - 1; i++) {
-            var d = segmentDistanceSq(click, coords[i], coords[i + 1]);
-            if (d < bestD) {
-                bestD = d;
-                bestI = i;
-                bestPt = projectPointOnSegment(click, coords[i], coords[i + 1]);
+    function insertNearestPoint(click) {
+        var best = null;
+        forEachSegment(function(part, index) {
+            var distance = segmentDistanceSq(click, part[index], part[index + 1]);
+            if (!best || distance < best.distance) {
+                best = { part: part, index: index, distance: distance };
             }
-        }
-        return { index: bestI + 1, point: bestPt };
+        });
+        best.part.splice(
+            best.index + 1,
+            0,
+            projectPointOnSegment(click, best.part[best.index], best.part[best.index + 1])
+        );
     }
 
-    function createVertexHandleElement(markerIndex) {
+    function createVertexHandleElement(part, index, number) {
         var el = document.createElement('div');
         el.className = 'road-vertex-handle';
         el.setAttribute('role', 'button');
@@ -513,7 +473,7 @@
             uiT(
                 'reshape_point_aria',
                 'Point {n}. Drag to move. Shift+click to remove.'
-            ).replace('{n}', String(markerIndex + 1))
+            ).replace('{n}', String(number))
         );
 
         var dot = document.createElement('span');
@@ -526,7 +486,7 @@
             }
             ev.preventDefault();
             ev.stopPropagation();
-            if (!workingCoords || workingCoords.length <= 2) {
+            if (part.length <= 2) {
                 if (window.notify && typeof window.notify.tryShow === 'function') {
                     window.notify.tryShow(
                         uiT('toast_need_two_points', 'Need at least two points'),
@@ -536,15 +496,13 @@
                 return;
             }
             recordGeometryEditCheckpoint();
-            workingCoords.splice(markerIndex, 1);
-            cancelScheduledVisualSync();
-            pushStateToGlobals();
-            rebuildMarkers();
+            part.splice(index, 1);
+            geometryEdited();
         });
         return el;
     }
 
-    function createMidpointElement(segIndex) {
+    function createMidpointElement(part, index) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'road-midpoint-handle';
@@ -563,17 +521,9 @@
         btn.addEventListener('click', function(ev) {
             ev.preventDefault();
             ev.stopPropagation();
-            if (!workingCoords || segIndex < 0 || segIndex >= workingCoords.length - 1) {
-                return;
-            }
-            var a = workingCoords[segIndex];
-            var b = workingCoords[segIndex + 1];
-            var mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
             recordGeometryEditCheckpoint();
-            workingCoords.splice(segIndex + 1, 0, mid);
-            cancelScheduledVisualSync();
-            pushStateToGlobals();
-            rebuildMarkers();
+            part.splice(index + 1, 0, segmentMidpoint(part, index));
+            geometryEdited();
         });
         return btn;
     }
@@ -605,64 +555,59 @@
 
     function rebuildMarkers() {
         removeAllMarkers();
-        if (!mapInstance || !workingCoords || typeof maplibregl === 'undefined') {
+        if (!mapInstance || !workingParts || typeof maplibregl === 'undefined') {
             return;
         }
 
-        var seg;
-        for (seg = 0; seg < workingCoords.length - 1; seg++) {
-            (function(segmentIndex) {
-                var a = workingCoords[segmentIndex];
-                var b = workingCoords[segmentIndex + 1];
-                var el = createMidpointElement(segmentIndex);
-                var mm = new maplibregl.Marker(Object.assign({
-                    element: el,
-                    draggable: false
-                }, markerBaseOptions()))
-                    .setLngLat({
-                        lng: (a[0] + b[0]) / 2,
-                        lat: (a[1] + b[1]) / 2
-                    })
-                    .addTo(mapInstance);
-                midpointMarkers.push(mm);
-            })(seg);
+        forEachSegment(function(part, index) {
+            var options = Object.assign(
+                { element: createMidpointElement(part, index), draggable: false },
+                markerBaseOptions()
+            );
+            midpointMarkers.push(
+                new maplibregl.Marker(options)
+                    .setLngLat(segmentMidpoint(part, index))
+                    .addTo(mapInstance)
+            );
+        });
+        workingParts.forEach(function(part) {
+            part.forEach(function(point, index) {
+                addVertexMarker(part, index);
+            });
+        });
+    }
+
+    function addVertexMarker(part, index) {
+        var el = createVertexHandleElement(part, index, vertexMarkers.length + 1);
+        var marker = new maplibregl.Marker(
+            Object.assign({ element: el, draggable: true }, markerBaseOptions())
+        )
+            .setLngLat(part[index])
+            .addTo(mapInstance);
+
+        function followMarker() {
+            var position = marker.getLngLat();
+            part[index] = [position.lng, position.lat];
         }
 
-        workingCoords.forEach(function(coord, index) {
-            var el = createVertexHandleElement(index);
-            var marker = new maplibregl.Marker(Object.assign({
-                element: el,
-                draggable: true
-            }, markerBaseOptions()))
-                .setLngLat({ lng: Number(coord[0]), lat: Number(coord[1]) })
-                .addTo(mapInstance);
-
-            marker.on('dragstart', function() {
-                recordGeometryEditCheckpoint();
-                el.classList.add('road-vertex-handle--dragging');
-                setMapCursor('grabbing');
-                cancelScheduledVisualSync();
-                setMidpointHandlesFaded(true);
-            });
-            marker.on('drag', function() {
-                var ll = marker.getLngLat();
-                workingCoords[index][0] = ll.lng;
-                workingCoords[index][1] = ll.lat;
-                scheduleMapVisualizationSync();
-            });
-            marker.on('dragend', function() {
-                el.classList.remove('road-vertex-handle--dragging');
-                setMapCursor('');
-                var ll = marker.getLngLat();
-                workingCoords[index][0] = ll.lng;
-                workingCoords[index][1] = ll.lat;
-                cancelScheduledVisualSync();
-                pushStateToGlobals();
-                rebuildMarkers();
-            });
-
-            vertexMarkers.push(marker);
+        marker.on('dragstart', function() {
+            recordGeometryEditCheckpoint();
+            el.classList.add('road-vertex-handle--dragging');
+            setMapCursor('grabbing');
+            cancelScheduledVisualSync();
+            setMidpointHandlesFaded(true);
         });
+        marker.on('drag', function() {
+            followMarker();
+            scheduleMapVisualizationSync();
+        });
+        marker.on('dragend', function() {
+            setMapCursor('');
+            followMarker();
+            geometryEdited();
+        });
+
+        vertexMarkers.push(marker);
     }
 
     function stop() {
@@ -683,7 +628,7 @@
             window.reapplyRiyadhRoadLayerPaintStates();
         }
         removeAllMarkers();
-        workingCoords = null;
+        workingParts = null;
         roadId = null;
 
         if (mapRef && dblClickHandler) {
@@ -739,8 +684,8 @@
             return;
         }
 
-        var norm = normalizeGeometry(ctx.geometry);
-        if (!norm) {
+        var parts = window.GeometryNormalize.lineParts(ctx.geometry);
+        if (!parts.length) {
             if (window.notify && typeof window.notify.tryShow === 'function') {
                 window.notify.tryShow(
                     uiT('toast_bad_geometry', "Can't edit this geometry."),
@@ -749,28 +694,18 @@
             }
             return;
         }
-
-        workingCoords = extractEditableCoordsWgs84(norm);
-        if (!workingCoords) {
-            if (window.notify && typeof window.notify.tryShow === 'function') {
-                window.notify.tryShow(
-                    uiT('toast_wrong_coords', "Can't edit. Coordinates look wrong."),
-                    'error'
-                );
-            }
-            return;
-        }
+        workingParts = parts;
         roadId = ctx.riyadh_road_id != null ? ctx.riyadh_road_id : ctx.id;
 
         showEditHint();
         try {
             window.__roadGeometryEditActiveId = roadId;
         } catch (eR) {}
-        pushStateToGlobals();
+        pushMapVisualizationOnly();
         if (typeof window.reapplyRiyadhRoadLayerPaintStates === 'function') {
             window.reapplyRiyadhRoadLayerPaintStates();
         }
-        ensureOriginalGhostLayer(mapInstance, roadId);
+        ensureOriginalGhostLayer(mapInstance, ctx.saved_geometry);
         rebuildMarkers();
 
         if (mapInstance.doubleClickZoom) {
@@ -787,22 +722,13 @@
         }
 
         dblClickHandler = function(e) {
-            if (!workingCoords || workingCoords.length < 2) {
-                return;
-            }
             var target = e.originalEvent && e.originalEvent.target;
             if (target && target.closest && target.closest('.road-vertex-handle, .road-midpoint-handle')) {
                 return;
             }
-            var p = [e.lngLat.lng, e.lngLat.lat];
-            var ins = findInsertionOnLine(workingCoords, p);
-            if (ins.point) {
-                cancelScheduledVisualSync();
-                recordGeometryEditCheckpoint();
-                workingCoords.splice(ins.index, 0, ins.point);
-                pushStateToGlobals();
-                rebuildMarkers();
-            }
+            recordGeometryEditCheckpoint();
+            insertNearestPoint([e.lngLat.lng, e.lngLat.lat]);
+            geometryEdited();
         };
         mapInstance.on('dblclick', dblClickHandler);
 

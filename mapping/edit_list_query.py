@@ -1,4 +1,4 @@
-"""Shared query-string filters for My Edits and Review History list APIs."""
+"""Shared filters and paging for the My Edits and Review History list APIs."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db.models import QuerySet
 
 from .approval_categories import CATEGORY_LABELS
+
+EDIT_LIST_PAGE_SIZE = 50
 
 MY_EDITS_STATUS_FILTERS = frozenset({"pending", "approved", "rejected"})
 REVIEW_HISTORY_STATUS_FILTERS = frozenset({"approved", "rejected"})
@@ -74,3 +76,20 @@ def apply_review_history_filters(
         qs = qs.filter(reviewed_by=user)
     qs = _apply_status_filter(qs, request, REVIEW_HISTORY_STATUS_FILTERS)
     return _apply_category_and_date_filters(qs, request)
+
+
+def edit_list_page(request, edits: QuerySet, serialize_item, *, language: str) -> dict:
+    """One page of the list, with the total so the page can say how many there are."""
+    try:
+        offset = max(0, min(int(request.GET.get("offset") or 0), 2**31))
+    except ValueError:
+        offset = 0
+    total = edits.count()
+    rows = edits[offset : offset + EDIT_LIST_PAGE_SIZE]
+    items = [serialize_item(row, language=language) for row in rows]
+    return {
+        "success": True,
+        "requests": items,
+        "total": total,
+        "has_more": offset + len(items) < total,
+    }

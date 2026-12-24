@@ -183,17 +183,7 @@
             notify(uiT('toast_map_loading', 'Map still loading'), 'error');
             return;
         }
-        var opened = await global.openRiyadhRoadById(
-            result.id,
-            {
-                name:
-                    result.display_name ||
-                    result.name_en ||
-                    result.name_ar ||
-                    '',
-            },
-            { enterEditMode: false }
-        );
+        var opened = await global.openRiyadhRoadById(result.id);
         if (!opened.success) {
             var fallback = uiT(
                 'toast_couldnt_open_road',

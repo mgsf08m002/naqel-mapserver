@@ -223,14 +223,25 @@ class LineEditRequest(models.Model):
         super().save(*args, **kwargs)
 
 
+class MapDataVersion(models.Model):
+    """One row: the version of the live road network, shared by every server process."""
+
+    tiles_version = models.BigIntegerField()
+
+
 class RiyadhRoad(gis_models.Model):
+    """A road in the shared network database. The table belongs to geo_infra."""
+
     gid = gis_models.AutoField(primary_key=True, db_column="gid")
+    # The road's number on the map and in edit requests. Look roads up by this, never by gid.
     id = gis_models.FloatField(null=True, blank=True, db_column="id")
     objectid = gis_models.DecimalField(max_digits=20, decimal_places=0, null=True, blank=True)
     osm_id = gis_models.CharField(max_length=12, null=True, blank=True)
     code = gis_models.FloatField(null=True, blank=True)
     fclass = gis_models.CharField(max_length=28, null=True, blank=True)
     name = gis_models.CharField(max_length=100, null=True, blank=True)
+    name_en = gis_models.TextField(null=True, blank=True)
+    name_ar = gis_models.TextField(null=True, blank=True)
     ref = gis_models.CharField(max_length=20, null=True, blank=True)
     oneway = gis_models.CharField(max_length=1, null=True, blank=True)
     maxspeed = gis_models.FloatField(null=True, blank=True)

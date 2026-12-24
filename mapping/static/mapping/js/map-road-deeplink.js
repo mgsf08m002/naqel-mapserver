@@ -54,7 +54,7 @@
             return;
         }
 
-        await global.openRiyadhRoadById(roadId, null, { enterEditMode: false });
+        await global.openRiyadhRoadById(roadId, { enterEditMode: false });
     }
 
     function initRoadDeeplink() {

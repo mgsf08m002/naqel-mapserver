@@ -17,6 +17,7 @@
           name="selected"
           value="{{ shp.name }}"
           required
+          {% if shp.error %}disabled{% endif %}
           class="lu-layer-option__input"
         >
         <span class="lu-layer-option__row">

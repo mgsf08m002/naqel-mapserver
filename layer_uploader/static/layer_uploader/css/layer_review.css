@@ -209,6 +209,13 @@ body:has(#layer-review-root.lr-shell) main {
   color: #fff;
 }
 
+#layer-review-root .lr-panel-skipped {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--gt-muted);
+}
+
 #layer-review-root .lr-panel-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -420,25 +427,13 @@ body:has(#layer-review-root.lr-shell) main {
 }
 
 #layer-review-root .lr-btn-reset,
-#layer-review-root .lr-btn-finish {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 2.25rem;
-  padding: 0 1rem;
-  border-radius: var(--gt-r-pill);
-  background: var(--gt-primary-soft);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
 #layer-review-root .lr-btn-reset--compact {
   height: 1.75rem;
   padding: 0 0.7rem;
   font-size: 0.75rem;
 }
 
-#layer-review-root :is(.lr-btn-reset, .lr-btn-finish):hover {
+#layer-review-root .lr-btn-reset:hover {
   background: #dce6f1;
 }
 

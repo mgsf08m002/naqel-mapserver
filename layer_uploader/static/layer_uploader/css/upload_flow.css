@@ -699,6 +699,92 @@ html[dir='rtl'] .lu-progress__step.is-complete::after {
   margin: 0 0.3rem;
 }
 
+.lu-layer-option:has(:disabled) {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* --- Unfinished uploads and roads that were left out --- */
+
+.lu-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lu-drafts__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--gt-r-lg);
+  background: var(--gt-subtle);
+  transition: background-color 0.2s ease;
+}
+
+.lu-drafts__item:hover {
+  background: var(--gt-primary-soft);
+}
+
+.lu-drafts__text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lu-drafts__continue,
+.lu-drafts__discard {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1.1rem;
+  border-radius: var(--gt-r-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease;
+}
+
+.lu-drafts__continue {
+  background: var(--gt-theme);
+  color: #fff;
+}
+
+.lu-drafts__continue:hover {
+  background: var(--gt-primary-hover);
+}
+
+.lu-drafts__discard:hover {
+  background: var(--gt-bad-soft);
+  color: var(--gt-bad);
+}
+
+.lu-skipped {
+  margin-bottom: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--gt-r-md);
+  background: var(--gt-subtle);
+  color: var(--gt-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.lu-skipped__title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--gt-ink);
+}
+
+.lu-skipped__list {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  list-style: disc;
+}
+
 .lu-details {
   flex: 1;
   padding: 0.75rem;

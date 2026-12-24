@@ -1,4 +1,24 @@
 (function () {
+  document.querySelectorAll('[data-discard-draft]').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      window.notify
+        .confirm({
+          title: window.uiT('lu_discard_title', 'Discard this upload?'),
+          message: form.dataset.discardDraft,
+          confirmLabel: window.uiT('lu_discard', 'Discard'),
+          cancelLabel: window.uiT('cancel', 'Cancel'),
+        })
+        .then(function (ok) {
+          if (ok) {
+            form.submit();
+          }
+        });
+    });
+  });
+})();
+
+(function () {
   var input = document.getElementById('lu-file-input');
   var pickBtn = document.getElementById('lu-pick-files');
   var addMoreBtn = document.getElementById('lu-add-more-files');

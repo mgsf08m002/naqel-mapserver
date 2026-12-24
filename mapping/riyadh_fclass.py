@@ -54,6 +54,44 @@ RIYADH_FCLASS_TO_LABEL: Final[dict[str, str]] = {
     "cycleway": "Cycleway",
 }
 
+# The number the network stores next to each road type.
+_FCLASS_CODES: Final[dict[str, int]] = {
+    "motorway": 5111,
+    "trunk": 5112,
+    "primary": 5113,
+    "secondary": 5114,
+    "tertiary": 5115,
+    "unclassified": 5121,
+    "residential": 5122,
+    "living_street": 5123,
+    "pedestrian": 5124,
+    "busway": 5125,
+    "motorway_link": 5131,
+    "trunk_link": 5132,
+    "primary_link": 5133,
+    "secondary_link": 5134,
+    "tertiary_link": 5135,
+    "service": 5141,
+    "track": 5142,
+    "track_grade1": 5143,
+    "track_grade2": 5144,
+    "track_grade3": 5145,
+    "track_grade4": 5146,
+    "track_grade5": 5147,
+    "bridleway": 5151,
+    "cycleway": 5152,
+    "footway": 5153,
+    "path": 5154,
+    "steps": 5155,
+    "unknown": 5199,
+}
+
+
+def fclass_code(fclass: str | None) -> int | None:
+    """None for the types only this app has, such as a retaining wall."""
+    return _FCLASS_CODES.get((fclass or "").strip().lower())
+
+
 def _build_label_to_fclass() -> dict[str, str]:
     inv: dict[str, str] = {}
     for fc, lab in RIYADH_FCLASS_TO_LABEL.items():
@@ -84,47 +122,6 @@ def riyadh_fclass_from_feature_label(label: str | None) -> str | None:
         return None
     normalized = (label or "").strip().lower()
     return _LABEL_TO_FCLASS.get(normalized)
-
-
-def ensure_riyadh_fclass_in_fields(
-    fields: dict[str, Any] | None,
-    *,
-    current_feature_label: str | None,
-    feature_type: str | None,
-) -> None:
-    """When ``fclass`` is missing, set it from the chosen feature label (DB ↔ MVT symbology)."""
-    if not fields or fields.get("fclass"):
-        return
-    effective_label = (current_feature_label or feature_type or "").strip()
-    derived = riyadh_fclass_for_persistence(effective_label)
-    if derived:
-        fields["fclass"] = derived
-
-
-def apply_riyadh_fclass_from_feature_label(
-    fields: dict[str, Any] | None,
-    *,
-    current_feature_label: str | None,
-    feature_type: str | None,
-) -> dict[str, Any]:
-    """
-    Canonical ``fclass`` for DB / MVT writes.
-
-    The sidebar Feature Type is authoritative; stale copies in tags or fields_data
-    must not override the chosen label when persisting to riyadh_roads.
-    """
-    out = dict(fields or {})
-    effective_label = (current_feature_label or feature_type or "").strip()
-    derived = riyadh_fclass_for_persistence(effective_label)
-    if derived:
-        out["fclass"] = derived
-        return out
-    ensure_riyadh_fclass_in_fields(
-        out,
-        current_feature_label=current_feature_label,
-        feature_type=feature_type,
-    )
-    return out
 
 
 def riyadh_fclass_for_persistence(feature_label: str | None) -> str | None:

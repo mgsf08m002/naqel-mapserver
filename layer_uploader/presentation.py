@@ -1,5 +1,6 @@
 """Template and URL helpers for layer upload pages."""
 
+from django.db.models import Count
 from django.urls import reverse
 
 from auth.access import can_review_edits
@@ -8,6 +9,7 @@ from config.ui_strings import t
 
 from .constants import LARGE_LAYER_FEATURE_THRESHOLD
 from .models import Layer
+from .road_staging import SKIP_REASONS
 
 
 def upload_flow_context(request, **extra) -> dict:
@@ -16,6 +18,28 @@ def upload_flow_context(request, **extra) -> dict:
         "upload_reset_url": reverse("upload"),
         **extra,
     }
+
+
+def upload_page_context(request, **extra) -> dict:
+    """The upload page, with the user's unfinished uploads."""
+    drafts = (
+        Layer.objects.filter(uploaded_by=request.user, status=Layer.Status.DRAFT)
+        .annotate(roads=Count("features"))
+        .filter(roads__gt=0)
+        .order_by("-uploaded_at")
+    )
+    return upload_flow_context(request, drafts=drafts, **extra)
+
+
+def skipped_summary(request, layer: Layer) -> list[str]:
+    """Why some roads of the file are not up for review, for example "12 already on the map"."""
+    language = resolve(request)
+    skipped = layer.skipped or {}
+    return [
+        t(language, f"lu_skip_{reason}", n=skipped[reason])
+        for reason in SKIP_REASONS
+        if skipped.get(reason)
+    ]
 
 
 def localize_detected_shapefiles(request, shapefiles: list[dict]) -> list[dict]:
@@ -38,7 +62,7 @@ def review_page_context(request, layer: Layer) -> dict:
     staged_count = layer.features.count()
     return {
         "layer": layer,
-        "can_submit": layer.status == Layer.Status.DRAFT,
+        "skipped": skipped_summary(request, layer),
         "upload_applies_immediately": can_review_edits(request.user),
         "review_large_layer": staged_count > LARGE_LAYER_FEATURE_THRESHOLD,
     }

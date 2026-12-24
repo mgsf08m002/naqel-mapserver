@@ -1,0 +1,8 @@
+{% if skipped %}
+<div class="lu-skipped">
+  <p class="lu-skipped__title">{{ ui.lu_skipped_title }}</p>
+  <ul class="lu-skipped__list">
+    {% for line in skipped %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}

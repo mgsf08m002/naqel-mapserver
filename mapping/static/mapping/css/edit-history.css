@@ -197,6 +197,33 @@ html[dir='rtl'] .eh-head__title {
   text-underline-offset: 4px;
 }
 
+.eh-load-more {
+  display: block;
+  height: 2.75rem;
+  margin: 1rem auto;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-primary-soft);
+  color: var(--gt-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.eh-load-more[hidden] {
+  display: none;
+}
+
+.eh-load-more:hover {
+  background: var(--gt-theme);
+  color: #fff;
+}
+
+.eh-load-more:disabled {
+  opacity: 0.6;
+}
+
 .eh-clear:hover {
   background: var(--gt-primary-soft);
   text-decoration: none;
@@ -273,8 +300,7 @@ html[dir='rtl'] .eh-head__title {
 .eh-row__sub,
 .eh-row__reason,
 .eh-row__date,
-.eh-row__reviewer,
-.eh-row__submitter {
+.eh-row__person {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -343,7 +369,7 @@ html[dir='rtl'] .eh-head__title {
 
   .eh-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'road status' 'type date' 'reviewer reviewer';
+    grid-template-areas: 'road status' 'type date' 'person person';
     gap: 0.4rem 0.75rem;
     padding: 1rem;
   }
@@ -371,9 +397,8 @@ html[dir='rtl'] .eh-head__title {
     font-size: 0.8125rem;
   }
 
-  .eh-row__reviewer,
-  .eh-row__submitter {
-    grid-area: reviewer;
+  .eh-row__person {
+    grid-area: person;
     font-size: 0.8125rem;
     color: var(--gt-muted);
   }

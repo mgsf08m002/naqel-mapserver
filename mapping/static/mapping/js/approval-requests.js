@@ -547,107 +547,6 @@
         }
     }
 
-    // Convert WebMercator (EPSG:3857) coordinates to WGS84 lon/lat.
-    function webMercatorToWgs84(x, y) {
-        const R = 6378137.0;
-        const lng = (x / R) * (180 / Math.PI);
-        const lat = (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * (180 / Math.PI);
-        return [lng, lat];
-    }
-
-    // Normalize request.geometry into a clean LineString in WGS84.
-    function normalizeRequestGeometry(geometry) {
-        if (!geometry || !geometry.coordinates) {
-            return null;
-        }
-
-        let coordinates = geometry.coordinates;
-
-        // For MultiLineString, use the first line as the representative geometry.
-        if (geometry.type === 'MultiLineString') {
-            if (!Array.isArray(coordinates) || !coordinates.length) {
-                return null;
-            }
-            coordinates = coordinates[0] || [];
-        }
-
-        if (!Array.isArray(coordinates)) {
-            return null;
-        }
-
-        const cleaned = [];
-
-        coordinates.forEach(function(coord) {
-            if (!coord || coord.length < 2) {
-                return;
-            }
-
-            let lng = Number(coord[0]);
-            let lat = Number(coord[1]);
-
-            if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
-                return;
-            }
-
-            // If coordinates are clearly outside WGS84 bounds, assume they are
-            // WebMercator and convert them on the fly so MapLibre never sees
-            // invalid latitudes.
-            if (Math.abs(lng) > 180 || Math.abs(lat) > 90) {
-                const converted = webMercatorToWgs84(lng, lat);
-                lng = converted[0];
-                lat = converted[1];
-
-                if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
-                    return;
-                }
-
-                if (lat < -90 || lat > 90) {
-                    return;
-                }
-            }
-
-            cleaned.push([lng, lat]);
-        });
-
-        if (cleaned.length < 2) {
-            return null;
-        }
-
-        function bboxCenter(coords) {
-            let minLng = coords[0][0];
-            let minLat = coords[0][1];
-            let maxLng = coords[0][0];
-            let maxLat = coords[0][1];
-
-            coords.forEach(function (pt) {
-                minLng = Math.min(minLng, pt[0]);
-                minLat = Math.min(minLat, pt[1]);
-                maxLng = Math.max(maxLng, pt[0]);
-                maxLat = Math.max(maxLat, pt[1]);
-            });
-
-            return { lng: (minLng + maxLng) / 2, lat: (minLat + maxLat) / 2 };
-        }
-
-        function inRiyadhViewport(lng, lat) {
-            // Keep in sync with the app’s configured map bounds (Riyadh area).
-            return lng >= 45.475 && lng <= 48.733 && lat >= 23.981 && lat <= 25.664;
-        }
-
-        const center = bboxCenter(cleaned);
-        if (!inRiyadhViewport(center.lng, center.lat) && inRiyadhViewport(center.lat, center.lng)) {
-            for (let i = 0; i < cleaned.length; i++) {
-                const pt = cleaned[i];
-                cleaned[i] = [pt[1], pt[0]];
-            }
-        }
-
-        return {
-            type: 'LineString',
-            coordinates: cleaned
-        };
-    }
-
     function refreshApprovalQueue() {
         window.apiFetch('/mapping/api/pending-requests/', { background: true })
         .then(function(response) {
@@ -696,6 +595,7 @@
     }
 
     function openApprovalRequest(requestId) {
+        const failed = uiT('toast_couldnt_load_request', "Couldn't load request");
         window.apiFetch('/mapping/api/request/' + requestId + '/')
         .then(function(response) {
             return response.json();
@@ -703,18 +603,13 @@
         .then(function(data) {
             if (data && data.success) {
                 showEditRequestOnMap(data.request);
-            } else {
-                showToast(
-                    uiT('toast_couldnt_load_request', "Couldn't load request"),
-                    'error'
-                );
+                return;
             }
+            showToast(window.safeUserMessage(data, failed), 'error');
+            refreshApprovalQueue();
         })
         .catch(function() {
-            showToast(
-                uiT('toast_couldnt_load_request', "Couldn't load request"),
-                'error'
-            );
+            showToast(failed, 'error');
         });
     }
 
@@ -775,8 +670,8 @@
         setApprovalPanelOpen(false);
         setManagerReviewMode(true, request);
         
-        const normalizedGeometry = normalizeRequestGeometry(request.geometry);
-        if (!normalizedGeometry || !normalizedGeometry.coordinates || normalizedGeometry.coordinates.length < 2) {
+        const parts = window.GeometryNormalize.lineParts(request.geometry);
+        if (!parts.length) {
             showToast(
                 uiT(
                     'toast_cant_show_on_map',
@@ -794,44 +689,11 @@
             return;
         }
 
-        const requestForMap = Object.assign({}, request, { geometry: normalizedGeometry });
-
-        let minLng = Infinity;
-        let minLat = Infinity;
-        let maxLng = -Infinity;
-        let maxLat = -Infinity;
-
-        function expandBoundsFromLineString(line) {
-            if (!line || !line.coordinates) {
-                return;
-            }
-            line.coordinates.forEach(function(coord) {
-                minLng = Math.min(minLng, coord[0]);
-                minLat = Math.min(minLat, coord[1]);
-                maxLng = Math.max(maxLng, coord[0]);
-                maxLat = Math.max(maxLat, coord[1]);
-            });
-        }
-
-        expandBoundsFromLineString(normalizedGeometry);
-        const normBefore =
-            request.original_geometry && request.geometry_changed
-                ? normalizeRequestGeometry(request.original_geometry)
-                : null;
-        expandBoundsFromLineString(normBefore);
-
-        if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) {
-            showToast(uiT('toast_cant_find_on_map', "Can't find on map"), 'warning');
-            ensureSidePanelForReview(function () {
-                try {
-                    populateSidepanelWithRequestData(requestForMap);
-                } catch (ePop) {}
-                createApproveRejectButtons(request);
-            });
-            return;
-        }
-
-        const bounds = [[minLng, minLat], [maxLng, maxLat]];
+        const before = request.geometry_changed
+            ? window.GeometryNormalize.lineParts(request.original_geometry)
+            : [];
+        const [west, south, east, north] = window.GeometryNormalize.bounds(parts.concat(before));
+        const bounds = [[west, south], [east, north]];
 
         map.fitBounds(bounds, {
             padding: 100,
@@ -839,12 +701,12 @@
         });
         ensureSidePanelForReview(function() {
             setTimeout(function() {
-                drawRequestLineOnMap(requestForMap);
+                drawRequestLineOnMap(request);
                 try {
-                    populateSidepanelWithRequestData(requestForMap);
+                    populateSidepanelWithRequestData(request);
                 } catch (ePop) {}
                 createApproveRejectButtons(request);
-                setManagerReviewMode(true, requestForMap);
+                setManagerReviewMode(true, request);
             }, 1100);
         });
     }
@@ -995,32 +857,19 @@
     }
 
     function renderRequestCompareOnMap(featureId, request) {
-        const normAfter = normalizeRequestGeometry(request.geometry);
-        if (!normAfter) {
-            return;
-        }
-
-        const normBefore =
-            request.original_geometry && request.geometry_changed
-                ? normalizeRequestGeometry(request.original_geometry)
-                : null;
-
         // Geometry reviews: only Original (ghost) + Proposed (solid).
         // Pending-lock orange + live basemap road are muted while the dock is open.
-        if (normBefore && request.geometry_changed) {
+        if (request.geometry_changed && request.original_geometry) {
             hideReviewedRoadOnBasemap(request);
             setFocusedPendingLocksMuted(true);
-            renderBeforeRequestLine(featureId, normBefore);
-            renderProposedRequestLine(featureId, normAfter);
+            renderBeforeRequestLine(featureId, request.original_geometry);
+            renderProposedRequestLine(featureId, request.geometry);
             bringReviewCompareLayersToFront(featureId);
             return;
         }
 
         setFocusedPendingLocksMuted(true);
-        renderRequestLineAsMapLibreLayer(
-            featureId,
-            Object.assign({}, request, { geometry: normAfter })
-        );
+        renderRequestLineAsMapLibreLayer(featureId, request);
         bringReviewCompareLayersToFront(featureId);
     }
 
@@ -1136,17 +985,9 @@
     }
 
     function buildReviewLineData(request) {
-        const fields =
-            request.fields_data && typeof request.fields_data === 'object'
-                ? Object.assign({}, request.fields_data)
-                : {};
-        const roadName = String(request.road_name || fields.name || '').trim();
-        if (roadName && !String(fields.name || '').trim()) {
-            fields.name = roadName;
-        }
         return {
             road_closure: request.road_closure,
-            fields_data: fields,
+            fields_data: Object.assign({}, request.fields_data, { name: request.road_name || '' }),
             current_feature_label: request.current_feature_label || '',
             is_riyadh_road: !!request.is_riyadh_road,
             riyadh_road_id: request.riyadh_road_id,
@@ -1183,6 +1024,9 @@
         }
 
         const reviewLineData = buildReviewLineData(request);
+        window.setCurrentRoadClosure(
+            window.parseRoadClosurePayloadValue(reviewLineData.road_closure)
+        );
 
         setTimeout(function () {
             if (
@@ -1351,59 +1195,70 @@
         }
     }
 
-    function approveRequest(requestId) {
-        window.apiFetch('/mapping/api/request/' + requestId + '/approve/', {
+    function setReviewBusy(busy) {
+        ['approveRequestBtn', 'rejectRequestBtn'].forEach(function (id) {
+            const btn = document.getElementById(id);
+            if (btn) {
+                btn.disabled = busy;
+            }
+        });
+    }
+
+    /** Close the review and take the request off the list. */
+    function finishReview(requestId) {
+        cleanupRequestLines();
+        removeApproveRejectButtons();
+        approvalQueue = approvalQueue.filter(function(req) {
+            return req.id !== requestId;
+        });
+        renderApprovalList();
+        window.dispatchEvent(new CustomEvent('pendingRoadLocks:refresh'));
+    }
+
+    /** Send one decision. A second click does nothing until the first has an answer. */
+    function decideRequest(requestId, action, payload, failedMessage, onSuccess) {
+        setReviewBusy(true);
+        window.apiFetch('/mapping/api/request/' + requestId + '/' + action + '/', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
         })
         .then(function(response) {
-            return response.json().then(function(data) {
-                return { ok: response.ok, data: data };
-            });
+            return response.json();
         })
-        .then(function(result) {
-            const data = result.data || {};
-            if (result.ok && data.success) {
-                showToast(toastApproveSuccess(data, requestId), 'success');
-                cleanupRequestLines();
-                if (typeof window.clearDraftLineDrawingFromMap === 'function') {
-                    window.clearDraftLineDrawingFromMap();
-                }
-                removeApproveRejectButtons();
-                approvalQueue = approvalQueue.filter(function(req) {
-                    return req.id !== requestId;
-                });
-                renderApprovalList();
-                if (data.deleted_road_id != null) {
-                    try {
-                        window.selectedRiyadhRoad = null;
-                        window.approvedLineBeingEdited = null;
-                        if (typeof window.setSelectedOverlayGeometry === 'function') {
-                            window.setSelectedOverlayGeometry(null);
-                        }
-                    } catch (eSel) {}
-                }
-                window.runRiyadhRoadSaveMapTransition(function () {
-                    if (typeof window.applyRiyadhNetworkMutationResponse === 'function') {
-                        window.applyRiyadhNetworkMutationResponse(data, null);
-                    }
-                });
-                try {
-                    window.dispatchEvent(new CustomEvent('pendingRoadLocks:refresh'));
-                } catch (eLock) {}
-            } else {
-                showToast(
-                    (typeof window.safeUserMessage === 'function'
-                        ? window.safeUserMessage(
-                              data,
-                              uiT('toast_couldnt_approve', "Couldn't approve")
-                          )
-                        : uiT('toast_couldnt_approve', "Couldn't approve")),
-                    'error'
-                );
+        .then(function(data) {
+            if (data.success) {
+                onSuccess(data);
+                finishReview(requestId);
+                return;
+            }
+            showToast(window.safeUserMessage(data, failedMessage), 'error');
+            if (data.already_reviewed) {
+                finishReview(requestId);
+                refreshApprovalQueue();
             }
         })
         .catch(function() {
-            showToast(uiT('toast_couldnt_approve', "Couldn't approve"), 'error');
+            showToast(failedMessage, 'error');
+        })
+        .finally(function() {
+            setReviewBusy(false);
+        });
+    }
+
+    function approveRequest(requestId) {
+        const failed = uiT('toast_couldnt_approve', "Couldn't approve");
+        decideRequest(requestId, 'approve', {}, failed, function(data) {
+            showToast(toastApproveSuccess(data, requestId), 'success');
+            window.clearDraftLineDrawingFromMap();
+            if (data.deleted_road_id != null) {
+                window.selectedRiyadhRoad = null;
+                window.approvedLineBeingEdited = null;
+                window.setSelectedOverlayGeometry(null);
+            }
+            window.runRiyadhRoadSaveMapTransition(function () {
+                window.applyRiyadhNetworkMutationResponse(data);
+            });
         });
     }
 
@@ -1515,49 +1370,9 @@
     }
 
     function rejectRequest(requestId, payload) {
-        payload = payload || {};
-        window.apiFetch('/mapping/api/request/' + requestId + '/reject/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                reason: payload.reason || '',
-                no_reason: !!payload.no_reason,
-            }),
-        })
-        .then(function(response) {
-            return response.json().then(function (data) {
-                return { ok: response.ok, data: data };
-            });
-        })
-        .then(function(result) {
-            const data = result.data || {};
-            if (result.ok && data.success) {
-                showToast(toastRejectSuccess(data, requestId), 'success');
-                cleanupRequestLines();
-                removeApproveRejectButtons();
-                approvalQueue = approvalQueue.filter(function(req) {
-                    return req.id !== requestId;
-                });
-                renderApprovalList();
-                try {
-                    window.dispatchEvent(new CustomEvent('pendingRoadLocks:refresh'));
-                } catch (eLock) {}
-            } else {
-                showToast(
-                    (typeof window.safeUserMessage === 'function'
-                        ? window.safeUserMessage(
-                              data,
-                              uiT('toast_couldnt_reject', "Couldn't reject")
-                          )
-                        : uiT('toast_couldnt_reject', "Couldn't reject")),
-                    'error'
-                );
-            }
-        })
-        .catch(function() {
-            showToast(uiT('toast_couldnt_reject', "Couldn't reject"), 'error');
+        const failed = uiT('toast_couldnt_reject', "Couldn't reject");
+        decideRequest(requestId, 'reject', payload, failed, function(data) {
+            showToast(toastRejectSuccess(data, requestId), 'success');
         });
     }
 

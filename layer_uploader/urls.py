@@ -31,5 +31,10 @@ urlpatterns = [
         views.submit_layer_view,
         name="layer_submit",
     ),
+    path(
+        "review/<int:layer_id>/discard/",
+        views.discard_layer_view,
+        name="layer_discard",
+    ),
     path("review/<int:layer_id>/", views.review_view, name="layer_review"),
 ]

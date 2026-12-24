@@ -1,0 +1,24 @@
+<section class="lu-detected" aria-labelledby="lu-drafts-title">
+  <div class="lu-detected__head">
+    <div>
+      <h2 id="lu-drafts-title" class="lu-detected__title">{{ ui.lu_drafts_title }}</h2>
+      <p class="lu-detected__sub">{{ ui.lu_drafts_sub }}</p>
+    </div>
+    <span class="lu-detected__count">{{ drafts|length }}</span>
+  </div>
+  <ul class="lu-drafts">
+    {% for draft in drafts %}
+    <li class="lu-drafts__item">
+      <div class="lu-drafts__text">
+        <span class="lu-layer-option__name">{{ draft.name }}</span>
+        <span class="lu-layer-option__meta">{{ draft.roads }} {{ ui.lr_feature_many }} - {{ draft.uploaded_at|date:"Y-m-d H:i" }}</span>
+      </div>
+      <a href="{% url 'layer_review' draft.pk %}" class="lu-drafts__continue">{{ ui.lu_continue }}</a>
+      <form method="post" action="{% url 'layer_discard' draft.pk %}" data-discard-draft="{{ draft.name }}">
+        {% csrf_token %}
+        <button type="submit" class="lu-drafts__discard">{{ ui.lu_discard }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>

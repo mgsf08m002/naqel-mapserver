@@ -1,371 +1,121 @@
-"""Layer upload: shapefile staging, uploader review, publish to riyadh_roads."""
+"""Layer upload: create a draft, review its roads, then submit or publish it."""
 
 from __future__ import annotations
 
 import json
-import logging
 from dataclasses import dataclass
-from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.contrib.gis.geos import GEOSGeometry
-
-from django.db import connections, transaction
-from django.db.models import Count, Max
+from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from auth.access import can_review_edits
-from mapping.riyadh_fclass import (
-    apply_riyadh_fclass_from_feature_label,
-    ensure_riyadh_fclass_in_fields,
-    feature_label_from_riyadh_fclass,
-)
+from mapping.models import LineEditRequest
 from mapping.riyadh_network import publish_riyadh_tiles_version
+from mapping.road_edits import lock_new_roads, publish_new_road
+from mapping.road_network import roads_not_on_network, roads_transaction
 
+from .constants import BULK_CREATE_BATCH_SIZE
+from .map_review import feature_geometry, layer_upload_request
 from .models import Feature, Layer
-from .shapefile_properties import (
-    _split_bilingual_label,
-    coerce_feature_properties,
-    pick_shapefile_property,
-    resolve_road_name_fields,
-)
-
-logger = logging.getLogger(__name__)
-
-RIYADH_CONNECTION = "riyadh_roads"
-TARGET_TABLE = "public.riyadh_roads"
+from .road_staging import new_roads_in_shapefile
+from .shapefile_io import describe_shapefile
 
 
-def _norm_str(value) -> str:
-    if value is None:
-        return ""
-    return str(value).strip()
-
-
-def properties_to_road_fields(properties: dict[str, Any] | None) -> dict[str, Any]:
-    props = coerce_feature_properties(properties)
-    names = resolve_road_name_fields(props)
-    fclass_raw = pick_shapefile_property(props, "fclass")
-    fclass = _norm_str(fclass_raw).lower() if fclass_raw is not None else ""
-
-    fields: dict[str, Any] = {
-        "name": names["name"],
-        "name_en": names["name_en"],
-        "name_ar": names["name_ar"],
-        "ref": _norm_str(pick_shapefile_property(props, "ref")),
-        "fclass": fclass,
-        "oneway": _norm_str(pick_shapefile_property(props, "oneway")),
-        "maxspeed": pick_shapefile_property(props, "maxspeed"),
-        "osm_id": _norm_str(pick_shapefile_property(props, "osm_id")),
-        "code": pick_shapefile_property(props, "code"),
-        "bridge": _norm_str(pick_shapefile_property(props, "bridge")),
-        "tunnel": _norm_str(pick_shapefile_property(props, "tunnel")),
-        "layer": pick_shapefile_property(props, "layer"),
-        "road_closure": 0,
-    }
-
-    label = feature_label_from_riyadh_fclass(fields["fclass"] or None)
-    ensure_riyadh_fclass_in_fields(
-        fields,
-        current_feature_label=label,
-        feature_type=label,
-    )
-    return fields
-
-
-def _geometry_to_wgs84_geojson(geom) -> dict:
-    g = geom.clone()
-    if g.srid and g.srid != 4326:
-        g.transform(4326)
-    elif not g.srid:
-        g.srid = 4326
-    return json.loads(g.geojson)
-
-
-def _validate_line_geometry(geometry_json: dict) -> None:
-    if not geometry_json or geometry_json.get("type") not in (
-        "LineString",
-        "MultiLineString",
-    ):
-        raise ValueError(
-            "Only LineString or MultiLineString features can be published to the road network."
-        )
-    if not geometry_json.get("coordinates"):
-        raise ValueError("Geometry has no coordinates.")
-
-
-def normalize_geometry_json_for_roads(geometry_json: dict) -> dict:
-    """Convert upload geometries to line types accepted by riyadh_roads."""
-    if not geometry_json or not geometry_json.get("type"):
-        raise ValueError("Missing geometry.")
-
-    gtype = geometry_json.get("type")
-    if gtype in ("LineString", "MultiLineString"):
-        normalized = geometry_json
-    elif gtype in ("Polygon", "MultiPolygon"):
-        geom = GEOSGeometry(json.dumps(geometry_json), srid=4326)
-        boundary = geom.boundary
-        if boundary.empty:
-            raise ValueError(
-                "Area features must have a boundary; this polygon cannot be published as a road."
-            )
-        normalized = json.loads(boundary.geojson)
-    else:
-        raise ValueError(
-            f"Unsupported geometry type “{gtype}”. Roads must be lines or polygon boundaries."
-        )
-
-    _validate_line_geometry(normalized)
-    return normalized
-
-
-def prepare_road_fields_for_publish(
-    *,
-    properties: dict[str, Any] | None = None,
-    fields_data: dict[str, Any] | None = None,
-    current_feature_label: str | None = None,
-) -> dict[str, Any]:
-    """Build riyadh_roads column values; default fclass so MVT symbology can style new roads."""
-    meta_keys = frozenset({"layer_name", "layer_id", "upload_feature_id"})
-    if fields_data and isinstance(fields_data, dict):
-        fields = {
-            k: v
-            for k, v in fields_data.items()
-            if k not in meta_keys
-        }
-    else:
-        fields = properties_to_road_fields(properties)
-
-    fields = apply_riyadh_fclass_from_feature_label(
-        fields,
-        current_feature_label=current_feature_label,
-        feature_type=current_feature_label,
-    )
-    if not _norm_str(fields.get("fclass")):
-        fields["fclass"] = "unclassified"
-    return fields
-
-
-def _insert_road_into_riyadh_roads(
-    geometry_json: dict,
-    fields: dict[str, Any],
-    *,
-    road_closure: int = 0,
-) -> float:
-    """Insert one road row; return the new ``id`` assigned in riyadh_roads."""
-    line_geometry = normalize_geometry_json_for_roads(geometry_json)
-    name = fields.get("name") or ""
-    name_en = _norm_str(fields.get("name_en"))
-    name_ar = _norm_str(fields.get("name_ar"))
-    if not name_en and not name_ar:
-        name_en, name_ar = _split_bilingual_label(name)
-
-    with transaction.atomic(using=RIYADH_CONNECTION):
-        from mapping.models import RiyadhRoad
-
-        max_id_val = (
-            RiyadhRoad.objects.using(RIYADH_CONNECTION)
-            .aggregate(max_id=Max("id"))
-            .get("max_id")
-        )
-        next_id = float(int(max_id_val or 0) + 1)
-
-        with connections[RIYADH_CONNECTION].cursor() as cursor:
-            cursor.execute(
-                f"""
-                INSERT INTO {TARGET_TABLE}
-                    (id, geom, name, name_en, name_ar, ref, fclass, oneway, maxspeed,
-                     code, bridge, tunnel, layer, road_closure)
-                VALUES
-                    (
-                        %s,
-                        ST_Multi(
-                            ST_Transform(
-                                ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326),
-                                3857
-                            )
-                        ),
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                    )
-                """,
-                [
-                    next_id,
-                    json.dumps(line_geometry),
-                    name,
-                    name_en or None,
-                    name_ar or None,
-                    fields.get("ref") or "",
-                    fields.get("fclass") or "",
-                    fields.get("oneway") or "",
-                    fields.get("maxspeed"),
-                    fields.get("code"),
-                    fields.get("bridge") or "",
-                    fields.get("tunnel") or "",
-                    fields.get("layer"),
-                    int(road_closure or fields.get("road_closure") or 0),
-                ],
-            )
-
-    logger.info("Published road to %s id=%s", TARGET_TABLE, next_id)
-    return next_id
-
-
-def publish_geometry_to_riyadh_roads(
-    geometry_json: dict,
-    *,
-    properties: dict[str, Any] | None = None,
-    fields_data: dict[str, Any] | None = None,
-    current_feature_label: str | None = None,
-    road_closure: int = 0,
-) -> float:
-    fields = prepare_road_fields_for_publish(
-        properties=properties,
-        fields_data=fields_data,
-        current_feature_label=current_feature_label,
-    )
-    return _insert_road_into_riyadh_roads(
-        geometry_json,
-        fields,
-        road_closure=road_closure,
-    )
-
-
-def publish_feature_to_riyadh_roads(feature: Feature) -> float:
-    """Insert a staged feature into remote riyadh_roads; return the new road ``id``."""
-    return publish_geometry_to_riyadh_roads(
-        _geometry_to_wgs84_geojson(feature.geom),
-        properties=feature.properties,
-    )
-
-
-def approve_and_publish_feature(feature: Feature) -> float:
-    """Publish to remote DB and remove the local staging row."""
-    remote_id = publish_feature_to_riyadh_roads(feature)
-    layer = feature.layer
-    feature_pk = feature.pk
-    feature.delete()
-    logger.info("Removed staging feature %s after publish (remote id=%s)", feature_pk, remote_id)
-    refresh_layer_completion(layer)
-    return remote_id
-
-
-def reject_feature_by_manager(feature: Feature) -> None:
-    """Discard a staged upload feature without publishing (manager map reject)."""
-    layer = feature.layer
-    feature.delete()
-    refresh_layer_completion(layer)
-
-
-def refresh_layer_completion(layer: Layer) -> None:
-    if layer.features.exists():
-        return
-    if layer.status in (Layer.Status.SUBMITTED, Layer.Status.DRAFT):
-        layer.status = Layer.Status.COMPLETED
-        layer.completed_at = timezone.now()
-        layer.save(update_fields=["status", "completed_at"])
-
-
-class LayerPublishFailed(Exception):
-    """All nominated features failed to publish to the road network."""
-
-
-@dataclass
+@dataclass(frozen=True)
 class LayerSubmitResult:
-    """Outcome of uploader submit (editor → queue, or manager → auto-publish)."""
+    """Outcome of a submit: sent to the review queue, or published at once."""
 
-    feature_count: int
-    auto_published: bool = False
-    published_count: int = 0
+    submitted: int = 0
+    published: int = 0
+    already_on_map: int = 0
     tiles_version: int | None = None
 
 
-def _discard_unnominated_staged_features(layer: Layer) -> None:
-    layer.features.filter(status=Feature.Status.STAGED).delete()
+def create_draft_layer(user: AbstractBaseUser, path: str) -> Layer:
+    """Compare a shapefile with the road network and stage its new roads for review.
 
-
-def _submit_for_map_review(layer: Layer, nominated) -> LayerSubmitResult:
-    """Editor submit: one approval request per nominated feature on the manager map."""
-    from .map_review import create_approval_requests_for_layer_upload
-
-    features = list(nominated)
-    create_approval_requests_for_layer_upload(layer, features)
-    Feature.objects.filter(pk__in=[f.pk for f in features]).update(
-        status=Feature.Status.AWAITING_MANAGER
+    When nothing in the file is new, the returned layer only carries the counts and is not saved.
+    """
+    details = describe_shapefile(path)
+    roads, skipped = new_roads_in_shapefile(path)
+    layer = Layer(
+        name=details["name"],
+        uploaded_by=user,
+        srid=details["epsg"] and int(details["epsg"]),
+        total_features=details["count"],
+        new_features=len(roads),
+        skipped=skipped,
     )
+    if not roads:
+        return layer
+    with transaction.atomic():
+        layer.save()
+        Feature.objects.bulk_create(
+            (
+                Feature(
+                    layer=layer,
+                    geom=GEOSGeometry(json.dumps(road["geometry"]), srid=4326),
+                    properties=road["properties"],
+                    uploaded_by=user,
+                )
+                for road in roads
+            ),
+            batch_size=BULK_CREATE_BATCH_SIZE,
+        )
+    return layer
+
+
+def submit_layer(layer: Layer, submitter: AbstractBaseUser) -> LayerSubmitResult:
+    """Finish the uploader's review.
+
+    An editor's approved roads go to the review queue. A reviewer's roads are published at
+    once: either all of them, or none when something fails.
+    """
+    with roads_transaction():
+        # The row lock makes a second click wait and then find a layer that is not a draft.
+        layer = Layer.objects.select_for_update().get(pk=layer.pk)
+        if layer.status != Layer.Status.DRAFT:
+            raise ValueError("This layer has already been submitted.")
+        approved = list(layer.features.filter(status=Feature.Status.NOMINATED).order_by("pk"))
+        if not approved:
+            raise ValueError("Approve at least one road before submitting.")
+
+        layer.submitted_at = timezone.now()
+        if can_review_edits(submitter):
+            return _publish(layer, approved, submitter)
+        return _send_for_review(layer, approved)
+
+
+def _send_for_review(layer: Layer, approved: list[Feature]) -> LayerSubmitResult:
+    requests = [layer_upload_request(layer, feature) for feature in approved]
+    LineEditRequest.objects.bulk_create(requests, batch_size=BULK_CREATE_BATCH_SIZE)
+    layer.features.exclude(status=Feature.Status.NOMINATED).delete()
+    layer.features.update(status=Feature.Status.AWAITING_MANAGER)
     layer.status = Layer.Status.SUBMITTED
-    layer.submitted_at = timezone.now()
     layer.save(update_fields=["status", "submitted_at"])
-    return LayerSubmitResult(feature_count=len(features), auto_published=False)
+    return LayerSubmitResult(submitted=len(approved))
 
 
-def _auto_publish_manager_self_upload(
-    layer: Layer, nominated, submitter: AbstractBaseUser
+def _publish(
+    layer: Layer, approved: list[Feature], reviewer: AbstractBaseUser
 ) -> LayerSubmitResult:
-    """Manager submitter: publish nominated features immediately (skip approval queue)."""
-    from .map_review import (
-        create_approved_layer_upload_edit_request,
-        layer_upload_feature_snapshot,
-    )
-
-    features = list(nominated)
-    published_ids: list[float] = []
-    failed_count = 0
-    for feature in features:
-        snapshot = layer_upload_feature_snapshot(feature)
-        try:
-            remote_id = approve_and_publish_feature(feature)
-            published_ids.append(remote_id)
-            create_approved_layer_upload_edit_request(
-                layer=layer,
-                snapshot=snapshot,
-                remote_road_id=remote_id,
-                reviewer=submitter,
-            )
-        except Exception:
-            failed_count += 1
-            logger.exception(
-                "Auto-publish failed for feature %s", getattr(feature, "pk", None)
-            )
-
-    if failed_count and not published_ids:
-        raise LayerPublishFailed()
-
-    layer.submitted_at = timezone.now()
-    # Close out the upload: drop any leftover staged/rejected rows.
+    lock_new_roads()
+    # Someone may have added the same road since the file was compared with the network.
+    new = roads_not_on_network([feature_geometry(feature) for feature in approved])
+    for index in new:
+        publish_new_road(layer_upload_request(layer, approved[index]), reviewer)
     layer.features.all().delete()
     layer.status = Layer.Status.COMPLETED
     layer.completed_at = timezone.now()
     layer.save(update_fields=["status", "submitted_at", "completed_at"])
-
     return LayerSubmitResult(
-        feature_count=len(features),
-        auto_published=True,
-        published_count=len(published_ids),
-        tiles_version=publish_riyadh_tiles_version() if published_ids else None,
+        published=len(new),
+        already_on_map=len(approved) - len(new),
+        tiles_version=publish_riyadh_tiles_version() if new else None,
     )
-
-
-def submit_layer(layer: Layer, submitter: AbstractBaseUser) -> LayerSubmitResult:
-    """
-    Finalize an upload after uploader review.
-
-    - Editors: nominated features enter the approval queue on the map.
-    - Managers and system admins: nominated features publish straight to riyadh_roads.
-    """
-    if layer.status != Layer.Status.DRAFT:
-        raise ValueError("This layer has already been submitted.")
-
-    nominated = layer.features.filter(status=Feature.Status.NOMINATED)
-    count = nominated.count()
-    if count == 0:
-        raise ValueError("Approve at least one road before submitting.")
-
-    _discard_unnominated_staged_features(layer)
-
-    if can_review_edits(submitter):
-        return _auto_publish_manager_self_upload(layer, nominated, submitter)
-
-    return _submit_for_map_review(layer, nominated)
 
 
 def feature_counts_for_layer(layer: Layer) -> dict[str, int]:

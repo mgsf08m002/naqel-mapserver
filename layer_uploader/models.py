@@ -20,6 +20,8 @@ class Layer(models.Model):
     srid = models.IntegerField(null=True, blank=True)
     total_features = models.IntegerField(default=0)
     new_features = models.IntegerField(default=0)
+    # How many roads were left out when the file was compared, by reason (see road_staging).
+    skipped = models.JSONField(null=True, blank=True, default=dict)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,

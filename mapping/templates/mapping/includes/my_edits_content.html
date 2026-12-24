@@ -31,6 +31,7 @@
                     <span>{{ ui.me_col_reviewer }}</span>
                 </div>
                 <div id="my-edits-table-body"></div>
+                <button type="button" id="my-edits-load-more" class="eh-load-more" hidden>{{ ui.list_load_more }}</button>
             </div>
         </div>
 
@@ -83,4 +84,4 @@
     </div>
 </div>
 
-<script src="{% static 'mapping/js/my-edits.js' %}?v={{ asset_v }}" defer></script>
+<script src="{% static 'mapping/js/edit-history.js' %}?v={{ asset_v }}" defer></script>

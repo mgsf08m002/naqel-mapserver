@@ -1081,10 +1081,9 @@
     }
 
     function loadMapViewport() {
-        if (!map.isStyleLoaded()) {
-            return Promise.resolve();
-        }
         if (mapLoadInFlight) {
+            // The map moved again meanwhile: load the new view afterwards.
+            scheduleMapReload();
             return Promise.resolve();
         }
         const bounds = map.getBounds();
@@ -2209,7 +2208,10 @@
         });
     }
 
+    const btnSubmit = document.getElementById('btn-submit-layer');
+
     function submitReviewedLayer() {
+        btnSubmit.disabled = true;
         return window.apiFetch(submitUrl, {
             method: 'POST',
             headers: {
@@ -2226,17 +2228,10 @@
                 return r.json();
             })
             .then(function (payload) {
-                if (typeof window.applyLiveNetworkEditToMap === 'function') {
-                    window.applyLiveNetworkEditToMap(payload);
-                }
-                if (payload.redirect_url) {
-                    const delay = payload && payload.tiles_version ? 400 : 0;
-                    setTimeout(function () {
-                        window.location.href = payload.redirect_url;
-                    }, delay);
-                }
+                window.location.href = payload.redirect_url;
             })
             .catch(function (err) {
+                btnSubmit.disabled = false;
                 var submitFallback = uiT('toast_couldnt_submit', "Couldn't submit");
                 window.notify.tryShow(
                     typeof window.safeUserMessage === 'function'
@@ -2247,8 +2242,7 @@
             });
     }
 
-    const btnSubmit = document.getElementById('btn-submit-layer');
-    if (btnSubmit && submitUrl) {
+    if (btnSubmit) {
         btnSubmit.addEventListener('click', function () {
             const nominatedEl = document.getElementById('lr-cnt-nominated');
             const nominatedCount = nominatedEl ? parseInt(nominatedEl.textContent, 10) : 0;
@@ -2277,10 +2271,6 @@
                 ? uiT('lr_publish', 'Publish')
                 : uiT('lr_submit', 'Submit');
 
-            const runSubmit = function () {
-                submitReviewedLayer();
-            };
-
             window.notify
                 .confirm({
                     title: confirmTitle,
@@ -2290,7 +2280,7 @@
                 })
                 .then(function (ok) {
                     if (ok) {
-                        runSubmit();
+                        submitReviewedLayer();
                     }
                 });
         });

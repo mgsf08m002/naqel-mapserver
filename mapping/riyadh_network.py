@@ -4,34 +4,31 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any
 
 from django.conf import settings
-from django.core.cache import cache
+from django.db.models import F
+from django.db.models.functions import Greatest
 
-from .riyadh_fclass import riyadh_fclass_for_persistence
-
-RIYADH_TILES_VERSION_CACHE_KEY = "riyadh_roads_tiles_version"
-
-
-def tiles_version_ms() -> int:
-    """Millisecond timestamp for MVT cache-busting after network mutations."""
-    return int(time.time_ns() // 1_000_000)
+from .models import MapDataVersion
 
 
 def publish_riyadh_tiles_version() -> int:
-    """Record a new global tiles version after any riyadh_roads mutation."""
-    version = tiles_version_ms()
-    cache.set(RIYADH_TILES_VERSION_CACHE_KEY, version, timeout=None)
-    return version
+    """Move the shared map version forward after a change to riyadh_roads.
+
+    It is stored in the database because every server process and every open map must see it.
+    """
+    MapDataVersion.objects.get_or_create(pk=1, defaults={"tiles_version": 0})
+    MapDataVersion.objects.filter(pk=1).update(
+        tiles_version=Greatest(F("tiles_version") + 1, time.time_ns() // 1_000_000)
+    )
+    return current_riyadh_tiles_version()
 
 
 def current_riyadh_tiles_version() -> int:
-    """Latest published tiles version (for cross-app polling)."""
-    cached = cache.get(RIYADH_TILES_VERSION_CACHE_KEY)
-    if cached is not None:
-        return int(cached)
-    return publish_riyadh_tiles_version()
+    version, _created = MapDataVersion.objects.get_or_create(
+        pk=1, defaults={"tiles_version": time.time_ns() // 1_000_000}
+    )
+    return version.tiles_version
 
 
 def symbology_sync_version_ms() -> int:
@@ -75,53 +72,3 @@ def riyadh_tiles_absolute_url(request) -> str:
         f"{request.scheme}://{request.get_host()}"
         f"{base_path}/riyadh_roads/{{z}}/{{x}}/{{y}}"
     )
-
-
-def normalize_published_fclass(raw: str | None) -> str:
-    """Return a lowercase fclass slug for MVT symbology (never empty)."""
-    value = (raw or "").strip().lower()
-    return value or "unclassified"
-
-
-def published_fclass_from_edit_request(edit_request) -> str:
-    """Resolve fclass for API responses after a road edit is published."""
-    if not edit_request:
-        return "unclassified"
-
-    fields_data = (
-        edit_request.fields_data if isinstance(edit_request.fields_data, dict) else {}
-    )
-    raw = (fields_data.get("fclass") or "").strip().lower()
-    if raw:
-        return normalize_published_fclass(raw)
-
-    derived = riyadh_fclass_for_persistence(
-        edit_request.current_feature_label or edit_request.feature_type
-    )
-    return normalize_published_fclass(derived)
-
-
-def live_mutation_flags(
-    *,
-    geometry_changed: bool = False,
-    closure_applied: bool = False,
-) -> dict[str, bool]:
-    """Client map hints: geometry needs MVT reload; closure uses feature-state only."""
-    return {
-        "geometry_changed": bool(geometry_changed),
-        "closure_applied": bool(closure_applied),
-    }
-
-
-def network_mutation_payload(**fields: Any) -> dict[str, Any]:
-    """
-    Standard JSON fields every live riyadh_roads mutation should return.
-
-    Always includes tiles_version; optional remote_road_id, fclass, deleted_road_id.
-    Pair with live_mutation_flags() for geometry_changed / closure_applied.
-    """
-    payload: dict[str, Any] = {"tiles_version": publish_riyadh_tiles_version()}
-    for key, value in fields.items():
-        if value is not None:
-            payload[key] = value
-    return payload

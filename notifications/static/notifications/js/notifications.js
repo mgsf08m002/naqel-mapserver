@@ -217,8 +217,11 @@
             });
         }
         if (this._confirmBackdrop) {
-            this._confirmBackdrop.addEventListener('click', function () {
-                self._finishConfirm(false);
+            this._confirmBackdrop.addEventListener('click', function (event) {
+                // The second half of a double click on the button that opened the dialog.
+                if (event.detail < 2) {
+                    self._finishConfirm(false);
+                }
             });
         }
     };
@@ -297,8 +300,10 @@
 
             requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
-                    self._confirmDialog.classList.add('is-open');
-                    self._confirmOkBtn.focus();
+                    if (self._confirmResolve === resolve) {
+                        self._confirmDialog.classList.add('is-open');
+                        self._confirmOkBtn.focus();
+                    }
                 });
             });
 
@@ -334,17 +339,14 @@
 
         var previousFocus = this._confirmPreviousFocus;
         this._confirmPreviousFocus = null;
-        var dialog = this._confirmDialog;
+        var self = this;
 
         window.setTimeout(function () {
-            if (dialog) {
-                dialog.hidden = true;
-            }
-            if (previousFocus && typeof previousFocus.focus === 'function') {
-                try {
+            // The dialog may have been opened again while this one was fading out.
+            if (!self._confirmResolve) {
+                self._confirmDialog.hidden = true;
+                if (previousFocus && typeof previousFocus.focus === 'function') {
                     previousFocus.focus();
-                } catch (e) {
-                    /* ignore */
                 }
             }
             if (typeof resolve === 'function') {

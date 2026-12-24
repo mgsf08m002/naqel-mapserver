@@ -6,6 +6,9 @@ import json
 import re
 from typing import Any
 
+from mapping.road_attributes import clean_road_columns
+from mapping.road_labels import split_road_label
+
 
 _PROPERTY_ALIASES: dict[str, tuple[str, ...]] = {
     "name": ("name", "NAME", "Name", "road_name", "ROAD_NAME"),
@@ -14,15 +17,12 @@ _PROPERTY_ALIASES: dict[str, tuple[str, ...]] = {
     "oneway": ("oneway", "ONEWAY", "ONE_WAY"),
     "maxspeed": ("maxspeed", "MAXSPEED", "max_speed"),
     "osm_id": ("osm_id", "OSM_ID", "osmid"),
-    "code": ("code", "CODE"),
     "bridge": ("bridge", "BRIDGE"),
     "tunnel": ("tunnel", "TUNNEL"),
     "layer": ("layer", "LAYER", "z_layer", "Z_LAYER"),
 }
 
 _OSM_TAG_PAIR_RE = re.compile(r'"([^"]+)"=>"([^"]*)"')
-_ARABIC_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
-_LATIN_SCRIPT_RE = re.compile(r"[A-Za-z]")
 
 
 def _norm_str(value) -> str:
@@ -70,21 +70,6 @@ def _pick_property(props: dict[str, Any], field: str):
     return None
 
 
-def _split_bilingual_label(label_text: str) -> tuple[str, str]:
-    raw_label = (label_text or "").strip()
-    if not raw_label:
-        return "", ""
-
-    has_ar = bool(_ARABIC_SCRIPT_RE.search(raw_label))
-    has_latin = bool(_LATIN_SCRIPT_RE.search(raw_label))
-
-    if has_ar and not has_latin:
-        return "", raw_label
-    if has_latin and not has_ar:
-        return raw_label, ""
-    return raw_label, ""
-
-
 def resolve_road_name_fields(properties: Any) -> dict[str, str]:
     """Return display, English, and Arabic road labels from upload properties."""
     props = coerce_feature_properties(properties)
@@ -96,7 +81,7 @@ def resolve_road_name_fields(properties: Any) -> dict[str, str]:
         val = _norm_str(source)
         if not val:
             continue
-        en, ar = _split_bilingual_label(val)
+        en, ar = split_road_label(val)
         if en and not name_en:
             name_en = en
         if ar and not name_ar:
@@ -117,3 +102,14 @@ def extract_road_display_name(properties: Any) -> str:
 def pick_shapefile_property(props: dict[str, Any], field: str):
     """Public accessor for shapefile field aliases used when publishing roads."""
     return _pick_property(props, field)
+
+
+def road_fields_from_properties(properties: Any) -> dict[str, Any]:
+    """Names and column values of an uploaded road."""
+    props = coerce_feature_properties(properties)
+    columns = clean_road_columns({field: _pick_property(props, field) for field in _PROPERTY_ALIASES})
+    return {
+        **resolve_road_name_fields(props),
+        **columns,
+        "fclass": columns["fclass"] or "unclassified",
+    }
