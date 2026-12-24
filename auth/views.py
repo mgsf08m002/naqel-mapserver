@@ -1,402 +1,162 @@
-from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.models import User
-from django.http import JsonResponse
-from django.urls import reverse
-from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required
-import json
+from django.contrib.auth.models import User
+from django.db import connection, transaction
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from config.api_errors import json_api_error
+from config.http import client_ip, json_object
 from config.ui_strings import t
-from security.session_meta import stamp_session_metadata
-from system_admin.password_admin import (
-    create_password_reset_request,
-    find_user_by_login_email,
-    get_client_ip,
+from security.session_meta import (
+    delete_user_session_record,
+    purge_expired_sessions,
+    stamp_session_metadata,
 )
+from system_admin.models import PasswordChangeEvent
+from system_admin.password_admin import set_own_password, submit_password_reset_request
+from system_admin.user_accounts import clean_identity, create_account, draft_user
 
-
-def _lang(request) -> str:
-    return getattr(request, "ui_language", None) or "en"
+from . import throttle
+from .access import home_url, landing_url_after_login, needs_password_setup, portal_namespace
+from .identity import normalize_email
+from .passwords import password_errors
 
 
 def has_system_admin():
-    """Check if a System Admin (superuser) already exists."""
     return User.objects.filter(is_superuser=True).exists()
 
 
 def login_view(request):
-    """Render the login page."""
-    return render(request, 'auth/login.html')
+    next_url = request.GET.get("next", "")
+    if portal_namespace(request.user):
+        return redirect(landing_url_after_login(request, request.user, next_url))
+    return render(request, "auth/login.html", {"next_url": next_url})
 
 
-def onetime_view(request):
-    """Render the one-time system admin registration page."""
-    # Redirect to login once a System Admin already exists.
-    if has_system_admin():
-        messages.info(request, t(_lang(request), "admin_already_exists"))
-        return redirect("auth:login")
+@require_POST
+def login_api(request):
+    """Sign in with email and password. One message covers every kind of wrong credentials."""
+    data = json_object(request) or {}
+    email = normalize_email(data.get("email"))
+    password = data.get("password")
+    if not email or not password or not isinstance(password, str):
+        return json_api_error(request, status=400, message_key="email_password_required")
 
-    return render(request, "auth/onetime.html")
+    address = client_ip(request)
+    if not throttle.allow_login(email, address):
+        return json_api_error(request, status=429, message_key="too_many_attempts")
 
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def check_login_email_api(request):
-    """Validate that an email belongs to an existing account (login step 1)."""
-    lang = _lang(request)
-    try:
-        data = json.loads(request.body)
-    except json.JSONDecodeError:
-        return json_api_error(
-            request,
-            status=400,
-            message_key="invalid_server_response",
-            log=False,
-            extra={"exists": False},
-        )
-
-    email = (data.get("email") or "").strip()
-    if not email:
-        msg = t(lang, "email_required")
-        return JsonResponse(
-            {
-                "success": False,
-                "exists": False,
-                "message": msg,
-            },
-            status=400,
-        )
-
-    user = find_user_by_login_email(email)
+    user = authenticate(request, username=email, password=password)
     if user is None:
-        msg = t(lang, "no_account_email")
-        return JsonResponse(
-            {
-                "success": False,
-                "exists": False,
-                "message": msg,
-            },
-            status=404,
-        )
+        return json_api_error(request, status=401, message_key="invalid_credentials")
+    if portal_namespace(user) is None:
+        return json_api_error(request, status=403, message_key="account_no_role")
 
-    if not user.is_active:
-        msg = t(lang, "account_inactive")
-        return JsonResponse(
-            {
-                "success": False,
-                "exists": True,
-                "active": False,
-                "message": msg,
-            },
-            status=403,
-        )
-
+    throttle.clear_login(email, address)
+    login(request, user)
+    stamp_session_metadata(request)
+    purge_expired_sessions()
+    throttle.purge_expired()
     return JsonResponse(
         {
             "success": True,
-            "exists": True,
-            "active": True,
-        },
-        status=200,
+            "redirect_url": landing_url_after_login(request, user, data.get("next")),
+        }
     )
 
 
-@csrf_exempt
-@require_http_methods(["POST"])
-def login_api(request):
-    """Handle login API request."""
-    lang = _lang(request)
-    try:
-        data = json.loads(request.body)
-        email = data.get('email')
-        password = data.get('password')
-        
-        if not email or not password:
-            msg = t(lang, "email_password_required")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-
-        user_check = find_user_by_login_email(email)
-        if user_check is not None and not user_check.is_active:
-            if user_check.check_password(password):
-                msg = t(lang, "account_inactive")
-                return JsonResponse({
-                    'success': False,
-                    'message': msg
-                }, status=403)
-
-        # Authenticate against the resolved username (email login).
-        auth_username = user_check.username if user_check is not None else email
-        user = authenticate(request, username=auth_username, password=password)
-        
-        if user is not None:
-            login(request, user)
-            stamp_session_metadata(request, force=True)
-            # First sign-in: personal password setup before entering the map.
-            if (
-                hasattr(user, "profile")
-                and user.profile.role in ("manager", "editor")
-                and not user.profile.password_setup_completed
-            ):
-                redirect_url = reverse("auth:password_setup")
-            # Redirect based on user role
-            elif user.is_superuser:
-                redirect_url = reverse('system_admin:map')
-            elif hasattr(user, 'profile') and user.profile.role:
-                # Check permissions for managers and editors
-                if user.profile.role == 'manager':
-                    # Map is accessible without permissions, other pages require permissions
-                    redirect_url = reverse('manager:map')
-                elif user.profile.role == 'editor':
-                    # Map is accessible without permissions, other pages require permissions
-                    redirect_url = reverse('editor:map')
-                else:
-                    redirect_url = '/'
-            else:
-                redirect_url = '/'  # Regular users go to home page
-            return JsonResponse({
-                'success': True,
-                'redirect_url': redirect_url,
-            }, status=200)
-        else:
-            msg = t(lang, "invalid_credentials")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=401)
-            
-    except json.JSONDecodeError:
-        return json_api_error(
-            request,
-            status=400,
-            message_key="invalid_server_response",
-            log=False,
-        )
-    except Exception as e:
-        return json_api_error(request, exc=e, status=500, message_key="generic_error")
-
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def onetime_api(request):
-    """Handle System Admin registration API request."""
-    lang = _lang(request)
-    # Reject attempts once a System Admin already exists.
+def onetime_view(request):
+    """Registration page for the first system administrator."""
     if has_system_admin():
-        msg = t(lang, "admin_route_closed")
-        return JsonResponse({
-            'success': False,
-            'message': msg
-        }, status=403)
-    
-    try:
-        data = json.loads(request.body)
-        full_name = data.get('full_name')
-        email = data.get('email')
-        password = data.get('password')
-        confirm_password = data.get('confirm_password')
-        
-        # Validation
-        if not full_name:
-            msg = t(lang, "full_name_required")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-        if not email:
-            msg = t(lang, "email_required")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-        if not password:
-            msg = t(lang, "password_required")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-        if password != confirm_password:
-            msg = t(lang, "passwords_mismatch")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-        if len(password) < 8:
-            msg = t(lang, "password_min")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-        
-        # Check if user already exists
-        if User.objects.filter(username=email).exists():
-            msg = t(lang, "user_exists")
-            return JsonResponse({
-                'success': False,
-                'message': msg
-            }, status=400)
-        
-        # Create System Admin user
-        user = User.objects.create_user(
-            username=email,
-            email=email,
-            password=password,
-            first_name=full_name.split()[0] if full_name.split() else '',
-            last_name=' '.join(full_name.split()[1:]) if len(full_name.split()) > 1 else '',
-            is_staff=True,
-            is_superuser=True
-        )
-        
-        # Create user profile with account creation date and time
-        from system_admin.models import UserProfile
-        profile = UserProfile.objects.create(user=user)
-        profile.set_account_creation_datetime()
-        
-        msg = t(lang, "admin_created")
-        return JsonResponse({
-            'success': True,
-            'message': msg
-        }, status=200)
-            
-    except json.JSONDecodeError:
-        return json_api_error(
-            request,
-            status=400,
-            message_key="invalid_server_response",
-            log=False,
-        )
-    except Exception as e:
-        return json_api_error(
-            request, exc=e, status=500, message_key="registration_failed"
-        )
+        messages.info(request, t(request.ui_language, "admin_already_exists"))
+        return redirect("auth:login")
+    return render(request, "auth/onetime.html")
 
 
-_FORGOT_PASSWORD_ERROR_KEYS = {
-    "inactive": "forgot_inactive",
-    "not_eligible": "forgot_not_eligible",
-    "pending": "forgot_pending",
-    "cooldown": "forgot_cooldown",
-}
+@require_POST
+@transaction.atomic
+def onetime_api(request):
+    """Create the first system administrator."""
+    lang = request.ui_language
+    with connection.cursor() as cursor:
+        # Two simultaneous registrations must not both see "no administrator yet".
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext('auth.first_admin'))")
+    if has_system_admin():
+        return json_api_error(request, status=403, message_key="admin_route_closed")
+
+    data = json_object(request) or {}
+    full_name, email, errors = clean_identity(data, lang)
+    if not errors:
+        user = draft_user(full_name, email, is_staff=True, is_superuser=True)
+        password = str(data.get("password") or "")
+        errors = password_errors(
+            password, str(data.get("confirm_password") or ""), user=user, lang=lang
+        )
+    if errors:
+        return json_api_error(request, status=400, message=errors[0])
+
+    create_account(user, password)
+    return JsonResponse({"success": True, "message": t(lang, "admin_created")})
 
 
 def forgot_password_view(request):
-    """Public forgot-password request form (admin-mediated reset)."""
-    lang = _lang(request)
-    context = {
-        "email": "",
-        "form_error": "",
-        "request_submitted": False,
-    }
+    """
+    Ask an administrator for a password reset.
 
-    if request.method != "POST":
-        return render(request, "auth/forgot_password.html", context)
-
-    email = (request.POST.get("email") or "").strip()
-    context["email"] = email
-    if not email:
-        context["form_error"] = t(lang, "forgot_email_required")
-        return render(request, "auth/forgot_password.html", context)
-
-    user = find_user_by_login_email(email)
-    if user is None:
-        context["form_error"] = t(lang, "forgot_no_account")
-        return render(request, "auth/forgot_password.html", context)
-
-    req, error_code = create_password_reset_request(
-        user=user,
-        requester_ip=get_client_ip(request),
-    )
-    if error_code:
-        context["form_error"] = t(
-            lang,
-            _FORGOT_PASSWORD_ERROR_KEYS.get(error_code, "forgot_unable"),
-        )
-    elif req is not None:
-        context["request_submitted"] = True
-        messages.success(request, t(lang, "forgot_success_toast"))
-    else:
-        context["form_error"] = t(lang, "forgot_unable")
-
+    The answer is the same whether or not the account exists.
+    """
+    lang = request.ui_language
+    context = {"email": "", "form_error": "", "request_submitted": False}
+    if request.method == "POST":
+        email = normalize_email(request.POST.get("email"))
+        context["email"] = email
+        address = client_ip(request)
+        if not email:
+            context["form_error"] = t(lang, "email_required")
+        elif not throttle.allow(throttle.RESET_REQUEST_PER_ADDRESS, address):
+            context["form_error"] = t(lang, "too_many_attempts")
+        else:
+            submit_password_reset_request(email, requester_ip=address)
+            context["request_submitted"] = True
     return render(request, "auth/forgot_password.html", context)
-
-
-def _map_redirect_for_role(role: str):
-    if role == "manager":
-        return redirect("manager:map")
-    if role == "editor":
-        return redirect("editor:map")
-    return redirect("auth:login")
 
 
 @login_required
 def password_setup_view(request):
-    """First-sign-in personal password setup for manager/editor accounts."""
-    lang = _lang(request)
+    """Replace an administrator's temporary password before using anything else."""
+    user = request.user
+    if not needs_password_setup(user):
+        return redirect(home_url(user))
 
-    if not hasattr(request.user, "profile") or not request.user.profile.role:
-        messages.error(request, t(lang, "setup_sign_in_required"))
-        return redirect("auth:login")
-
-    role = request.user.profile.role
-    if role not in ("manager", "editor"):
-        messages.error(request, t(lang, "setup_role_only"))
-        return redirect("auth:login")
-
-    if request.user.profile.password_setup_completed:
-        return _map_redirect_for_role(role)
-
-    context = {
-        "setup_welcome": t(lang, "setup_welcome", role=t(lang, f"role_{role}")),
-    }
-
+    lang = request.ui_language
     if request.method == "POST":
-        intent = request.POST.get("intent")
-        if intent == "skip_password_setup":
-            request.user.profile.password_setup_completed = True
-            request.user.profile.save()
-            messages.info(request, t(lang, "setup_skip_toast"))
-            return _map_redirect_for_role(role)
+        password = request.POST.get("new_password", "")
+        errors = password_errors(
+            password,
+            request.POST.get("confirm_password", ""),
+            user=user,
+            lang=lang,
+            must_differ=True,
+        )
+        if not errors:
+            set_own_password(request, password, source=PasswordChangeEvent.Source.FIRST_LOGIN)
+            messages.success(request, t(lang, "setup_saved_toast"))
+            return redirect(home_url(user))
+        for error in errors:
+            messages.error(request, error)
 
-        if intent == "set_password":
-            errors = []
-            new_password = request.POST.get("new_password", "").strip()
-            confirm_password = request.POST.get("confirm_password", "").strip()
-
-            if not new_password:
-                errors.append(t(lang, "password_required"))
-            elif len(new_password) < 8:
-                errors.append(t(lang, "password_min"))
-
-            if new_password != confirm_password:
-                errors.append(t(lang, "passwords_mismatch"))
-
-            if errors:
-                for err in errors:
-                    messages.error(request, err)
-            else:
-                request.user.set_password(new_password)
-                request.user.save()
-                request.user.profile.password_setup_completed = True
-                request.user.profile.save()
-                login(request, request.user)
-                stamp_session_metadata(request, force=True)
-                messages.success(request, t(lang, "setup_saved_toast"))
-                return _map_redirect_for_role(role)
-
-    return render(request, "auth/password_setup.html", context)
+    role = t(lang, f"role_{portal_namespace(user)}")
+    return render(
+        request, "auth/password_setup.html", {"setup_welcome": t(lang, "setup_welcome", role=role)}
+    )
 
 
-@login_required
+@require_POST
 def logout_view(request):
-    """Handle logout and drop the matching UserSession enrichment row."""
-    from security.session_meta import delete_user_session_record
-
     session_key = request.session.session_key
     logout(request)
     delete_user_session_record(session_key)

@@ -251,19 +251,18 @@ html[dir='rtl'] .auth-shell__title {
   font-weight: 600;
 }
 
-.auth-field__hint,
-.auth-later-hint {
+.auth-field__hint {
   margin: 0;
   color: var(--gt-muted);
   font-size: 0.8125rem;
   line-height: 1.5;
 }
 
-.auth-field__hint--ok {
+.auth-field__hint.is-ok {
   color: var(--gt-ok);
 }
 
-.auth-field__hint--bad {
+.auth-field__hint.is-bad {
   color: var(--gt-bad);
 }
 

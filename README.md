@@ -26,6 +26,24 @@ The root `VERSION` file controls the displayed version, static asset cache keys 
 Set `GEOTRAK_APP_VERSION` to override it. Optional banners live at
 `static/images/whats-new/<version>-en.png` and `static/images/whats-new/<version>-ar.png`.
 
+## Accounts and access
+
+People sign in with their email. New accounts start with a temporary password that must be replaced at first sign-in.
+
+| Role | Can do |
+| --- | --- |
+| Editor | Edit the map. Changes wait for review. |
+| Manager | Edit the map directly and review pending changes. |
+| System administrator | Everything a manager can do, plus users, permissions and password requests. |
+
+Layer upload and My Edits are switched on per manager or editor. Every access rule is in `auth/access.py`: guard each new page with `portal_page` and each new API with `portal_api`. A test fails if a route is left open.
+
+Accounts with edits, reviews or uploaded layers can be deactivated but not deleted. Nobody can reset a system administrator's password in the app. Do it on the server:
+
+```bash
+docker exec -it GeoTrak_Maps python manage.py changepassword <email>
+```
+
 ## Production deploy (GitHub Actions)
 
 Use **Actions → Deploy to production → Run workflow** on `main` after pushing. Pushes alone never deploy.

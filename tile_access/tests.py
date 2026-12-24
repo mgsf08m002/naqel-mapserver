@@ -104,7 +104,7 @@ class ValidateTileRequestTests(TestCase):
             user = user_model.objects.create_superuser("root", "root@example.com", "pw-12345!")
         else:
             user = user_model.objects.create_user(f"u_{role}", f"{role}@example.com", "pw-12345!")
-            UserProfile.objects.create(user=user, role=role)
+            UserProfile.objects.create(user=user, role=role, password_setup_completed=True)
         client = Client()
         client.force_login(user)
         return client
@@ -174,7 +174,9 @@ class UsageCountingTests(TestCase):
 
     def test_session_requests_are_counted_per_user(self):
         user = get_user_model().objects.create_user("ed", "ed@example.com", "pw-12345!")
-        UserProfile.objects.create(user=user, role="editor")
+        UserProfile.objects.create(
+            user=user, role="editor", password_setup_completed=True
+        )
         client = Client()
         client.force_login(user)
         self._hit(client, "/tiles/riyadh_roads/1/2/3", n=2)

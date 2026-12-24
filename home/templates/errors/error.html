@@ -32,8 +32,12 @@
             </div>
 
             <div class="error-page__actions">
+                {% if map_url %}
+                <a href="{{ map_url }}" class="auth-primary-btn">{{ ui.error_go_map }}</a>
+                {% else %}
                 <a href="{% url 'home:landing' %}" class="auth-primary-btn">{{ ui.error_go_home }}</a>
                 <a href="{% url 'auth:login' %}" class="auth-secondary-btn">{{ ui.error_go_sign_in }}</a>
+                {% endif %}
             </div>
         </div>
     </div>

@@ -14,7 +14,7 @@ from django.db import connections, transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
-from mapping.presentation import user_edits_apply_immediately
+from auth.access import can_review_edits
 from mapping.riyadh_fclass import (
     apply_riyadh_fclass_from_feature_label,
     ensure_riyadh_fclass_in_fields,
@@ -349,7 +349,7 @@ def submit_layer(layer: Layer, submitter: AbstractBaseUser) -> LayerSubmitResult
     """
     Finalize an upload after uploader review.
 
-    - Editors: nominated features enter the manager approval queue on the map.
+    - Editors: nominated features enter the approval queue on the map.
     - Managers and system admins: nominated features publish straight to riyadh_roads.
     """
     if layer.status != Layer.Status.DRAFT:
@@ -362,7 +362,7 @@ def submit_layer(layer: Layer, submitter: AbstractBaseUser) -> LayerSubmitResult
 
     _discard_unnominated_staged_features(layer)
 
-    if user_edits_apply_immediately(submitter):
+    if can_review_edits(submitter):
         return _auto_publish_manager_self_upload(layer, nominated, submitter)
 
     return _submit_for_map_review(layer, nominated)

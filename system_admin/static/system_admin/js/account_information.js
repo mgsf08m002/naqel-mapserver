@@ -35,38 +35,40 @@
 
         const uploadUrl = page.dataset.uploadUrl || '';
         const removeUrl = page.dataset.removeUrl || '';
-        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
         let cropper = null;
         let selectedFile = null;
-
-        const csrfHeader = () => ({
-            'X-CSRFToken': csrfToken,
-        });
 
         const setEditing = (isEditing) => {
             page.classList.toggle('is-editing', isEditing);
             editableFields.forEach((field) => {
-                if (isEditing) {
-                    field.dataset.originalValue = field.value;
-                    field.disabled = false;
-                } else {
-                    field.disabled = true;
-                }
+                field.disabled = !isEditing;
             });
             if (isEditing) {
                 const first = editableFields[0];
                 if (first) first.focus();
             }
+            syncPasswordTile();
         };
 
         const cancelEditing = () => {
             editableFields.forEach((field) => {
-                if (field.dataset.originalValue !== undefined) {
-                    field.value = field.dataset.originalValue;
-                }
+                field.value = field.dataset.savedValue;
             });
             setEditing(false);
         };
+
+        // A new email needs the current password.
+        const emailInput = document.getElementById('email');
+        const passwordTile = document.getElementById('currentPasswordTile');
+        const passwordInput = document.getElementById('current_password');
+        const syncPasswordTile = () => {
+            const needed =
+                page.classList.contains('is-editing') &&
+                emailInput.value.trim().toLowerCase() !== emailInput.dataset.savedValue;
+            passwordTile.classList.toggle('is-hidden', !needed);
+            passwordInput.disabled = !needed;
+        };
+        emailInput.addEventListener('input', syncPasswordTile);
 
         if (page.classList.contains('is-editing')) {
             setEditing(true);
@@ -186,15 +188,13 @@
                 }
                 const formData = new FormData();
                 formData.append('profile_image', blob, selectedFile.name);
-                formData.append('csrfmiddlewaretoken', csrfToken);
                 if (saveCrop) {
                     saveCrop.disabled = true;
                     saveCrop.textContent = t('acct_uploading', 'Uploading...');
                 }
-                fetch(uploadUrl, {
+                window.apiFetch(uploadUrl, {
                     method: 'POST',
                     body: formData,
-                    credentials: 'same-origin',
                 })
                     .then((response) => response.json())
                     .then((data) => {
@@ -207,7 +207,10 @@
                             closeCropModalHandler();
                             window.notify.tryShow(t('toast_photo_updated', 'Photo updated'), 'success');
                         } else {
-                            window.notify.tryShow(t('toast_couldnt_update_photo', "Couldn't update photo"), 'error');
+                            window.notify.tryShow(
+                                data.message || t('toast_couldnt_update_photo', "Couldn't update photo"),
+                                'error'
+                            );
                         }
                     })
                     .catch(() => {
@@ -235,14 +238,7 @@
 
         if (removeBtn) {
             removeBtn.addEventListener('click', () => {
-                fetch(removeUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...csrfHeader(),
-                    },
-                    credentials: 'same-origin',
-                })
+                window.apiFetch(removeUrl, { method: 'POST' })
                     .then((response) => response.json())
                     .then((data) => {
                         if (data.success) {

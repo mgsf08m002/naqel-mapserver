@@ -37,6 +37,12 @@ class ErrorViewsTests(SimpleTestCase):
         self.assertEqual(error_views.server_error(self._request()).status_code, 500)
         self.assertEqual(error_views.csrf_failure(self._request()).status_code, 403)
 
+    def test_scripts_get_json_errors(self):
+        request = self._request()
+        request.META["HTTP_ACCEPT"] = "application/json"
+        response = error_views.permission_denied(request)
+        self.assertEqual((response.status_code, response["Content-Type"]), (403, "application/json"))
+
     @override_settings(ROOT_URLCONF="config.urls")
     def test_handlers_wired(self):
         from django.conf import settings

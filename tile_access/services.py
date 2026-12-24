@@ -12,6 +12,8 @@ from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 
+from auth.access import needs_password_setup, portal_namespace
+
 from .models import TileAccessToken, TileLayer, TileUsageDaily, hash_token
 
 logger = logging.getLogger(__name__)
@@ -21,7 +23,6 @@ TILE_PATH_RE = re.compile(
     r"^/tiles/(?P<source>[A-Za-z0-9_]+)/\d+/\d+/\d+(?:\.pbf|\.mvt)?$"
 )
 LAST_USED_RESOLUTION = timedelta(seconds=60)
-MAP_ROLES = {"manager", "editor"}
 # Brief memo for session/anonymous auth_request storms. Token decisions are never cached.
 DEFAULT_DECISION_CACHE_SECONDS = 5
 
@@ -62,13 +63,8 @@ def extract_raw_token(request, query_string: str) -> str:
 
 
 def user_may_view_tiles(user) -> bool:
-    """GeoTrak web-map users: system admins, managers, and editors."""
-    if not user or not user.is_authenticated or not user.is_active:
-        return False
-    if user.is_superuser:
-        return True
-    profile = getattr(user, "profile", None)
-    return bool(profile and profile.role in MAP_ROLES)
+    """People who can open the map: a portal role and a personal password."""
+    return portal_namespace(user) is not None and not needs_password_setup(user)
 
 
 def record_usage(*, layer: TileLayer, token: TileAccessToken | None = None, user=None) -> None:

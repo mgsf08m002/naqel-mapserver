@@ -31,7 +31,6 @@
             <span class="app-dock__label">{{ ui.permissions }}</span>
         </a>
         {% endif %}
-        {% if user.is_superuser or user_profile.can_access_account_information %}
         <a href="{% url portal_namespace|add:':account_information' %}" class="app-dock__link">
             <i class="app-dock__pill"></i>
             <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -39,8 +38,6 @@
             </svg>
             <span class="app-dock__label">{{ ui.account_information }}</span>
         </a>
-        {% endif %}
-        {% if user.is_superuser or user_profile.can_access_security %}
         <a href="{% url portal_namespace|add:':security' %}" class="app-dock__link">
             <i class="app-dock__pill"></i>
             <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -48,9 +45,8 @@
             </svg>
             <span class="app-dock__label">{{ ui.security }}</span>
         </a>
-        {% endif %}
-        {% if portal_namespace == 'manager' %}
-        <a href="{% url 'manager:review_history' %}" class="app-dock__link">
+        {% if can_review_edits %}
+        <a href="{% url portal_namespace|add:':review_history' %}" class="app-dock__link">
             <i class="app-dock__pill"></i>
             <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -58,7 +54,7 @@
             <span class="app-dock__label">{{ ui.review_history }}</span>
         </a>
         {% endif %}
-        {% if user.is_superuser or user_profile.can_access_my_edits %}
+        {% if can_view_my_edits %}
         <a href="{% url portal_namespace|add:':my_edits' %}" class="app-dock__link">
             <i class="app-dock__pill"></i>
             <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,7 +63,7 @@
             <span class="app-dock__label">{{ ui.my_edits }}</span>
         </a>
         {% endif %}
-        {% if user.is_superuser or user_profile.can_access_layer_uploader %}
+        {% if can_upload_layers %}
         <a href="{% url 'upload' %}" class="app-dock__link">
             <i class="app-dock__pill"></i>
             <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">

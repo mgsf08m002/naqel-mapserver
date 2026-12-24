@@ -74,8 +74,10 @@ CSRF_FAILURE_VIEW = "home.error_views.csrf_failure"
 SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", False if DEBUG else True)
 # Behind the shared Nginx: trust its X-Forwarded-Proto. Nginx always overwrites the header.
 # GeoTrak (:8000) and GeoLayers (:8081) share a host, and cookies ignore ports, so each
-# app needs its own session cookie name or logging into one logs you out of the other.
+# app needs its own cookie names or signing in to one breaks the session and open forms of the
+# other. static/js/api.js reads the CSRF cookie by name.
 SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "geotrak_sessionid")
+CSRF_COOKIE_NAME = "geotrak_csrftoken"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 

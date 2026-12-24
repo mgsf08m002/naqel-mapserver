@@ -1,44 +1,39 @@
-"""Access control for the layer upload workflow."""
+"""Access to the layer upload pages and to one uploaded layer."""
 
-from django.contrib.auth import logout
-from django.shortcuts import redirect
-from django.urls import reverse
+from __future__ import annotations
+
+from functools import wraps
+
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+
+from auth.access import SYSTEM_ADMIN, portal_api, portal_namespace, portal_page
+from config.api_errors import client_message
 
 from .models import Layer
 
-
-def has_layer_uploader_access(user) -> bool:
-    if user.is_superuser:
-        return True
-    profile = getattr(user, "profile", None)
-    if not profile:
-        return False
-    if profile.role not in {"manager", "editor"}:
-        return False
-    return bool(profile.can_access_layer_uploader)
+uploader_page = portal_page(permission="layer_uploader")
+uploader_api = portal_api(permission="layer_uploader")
 
 
-def enforce_layer_uploader_access(request):
-    if has_layer_uploader_access(request.user):
-        return None
-    logout(request)
-    return redirect(
-        f"{reverse('auth:login')}?no_permission=1&permission_type=layer_uploader"
-    )
+def visible_layer_or_404(user, layer_id: int) -> Layer:
+    """The user's own layer. System administrators can open every layer."""
+    layers = Layer.objects.all()
+    if portal_namespace(user) != SYSTEM_ADMIN:
+        layers = layers.filter(uploaded_by=user)
+    return get_object_or_404(layers, pk=layer_id)
 
 
-def can_access_uploader_review(user, layer: Layer) -> bool:
-    if not has_layer_uploader_access(user):
-        return False
-    if user.is_superuser:
-        return True
-    return layer.uploaded_by_id == user.id and layer.status == Layer.Status.DRAFT
+def draft_layer_api(view):
+    """Guard a review endpoint and pass it the layer, which must not be submitted yet."""
 
+    @uploader_api
+    @wraps(view)
+    def wrapped(request, layer_id, **kwargs):
+        layer = visible_layer_or_404(request.user, layer_id)
+        if layer.status != Layer.Status.DRAFT:
+            detail = client_message(request, "lu_err_already_submitted")
+            return JsonResponse({"detail": detail}, status=400)
+        return view(request, layer, **kwargs)
 
-def enforce_uploader_review_access(request, layer: Layer):
-    if can_access_uploader_review(request.user, layer):
-        return None
-    logout(request)
-    return redirect(
-        f"{reverse('auth:login')}?no_permission=1&permission_type=layer_uploader"
-    )
+    return wrapped

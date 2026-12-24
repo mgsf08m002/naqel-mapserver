@@ -252,7 +252,7 @@ html[dir='rtl'] :is(.users-title, .permissions-title, .passwords-title, .account
   color: var(--gt-ok);
 }
 
-:is(.users-field__hint, .security-field__hint):is(.is-error, .is-bad) {
+:is(.users-field__hint, .security-field__hint).is-bad {
   color: var(--gt-bad);
 }
 

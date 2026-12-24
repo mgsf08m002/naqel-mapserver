@@ -2030,23 +2030,11 @@
         featureListEl.appendChild(fragment);
     }
 
-    function getCsrfToken() {
-        const input = document.querySelector('[name=csrfmiddlewaretoken]');
-        if (input && input.value) {
-            return input.value;
-        }
-        const m = document.cookie.match(/csrftoken=([^;]+)/);
-        return m ? decodeURIComponent(m[1]) : '';
-    }
-
     function postAction(payload) {
-        return fetch(actionUrl, {
+        return window.apiFetch(actionUrl, {
             method: 'POST',
-            credentials: 'same-origin',
             headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCsrfToken(),
-                Accept: 'application/json',
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(payload),
         }).then(function (r) {
@@ -2066,7 +2054,7 @@
     }
 
     function fetchReviewJson(url) {
-        return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+        return window.apiFetch(url).then(function (r) {
             if (!r.ok) {
                 throw new Error(
                     r.status === 403
@@ -2222,13 +2210,10 @@
     }
 
     function submitReviewedLayer() {
-        return fetch(submitUrl, {
+        return window.apiFetch(submitUrl, {
             method: 'POST',
-            credentials: 'same-origin',
             headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCsrfToken(),
-                Accept: 'application/json',
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({}),
         })

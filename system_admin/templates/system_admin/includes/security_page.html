@@ -1,18 +1,12 @@
 {% load static %}
 <div
     class="security-page"
-    data-i18n-show="{{ ui.show_password }}"
-    data-i18n-hide="{{ ui.hide_password }}"
-    data-i18n-hint="{{ ui.confirm_password_hint }}"
-    data-i18n-match="{{ ui.passwords_match }}"
-    data-i18n-mismatch="{{ ui.passwords_mismatch }}"
     data-i18n-this-browser="{{ ui.sec_this_browser }}"
     data-i18n-active-now="{{ ui.sec_active_now }}"
     data-i18n-log-out="{{ ui.sec_log_out }}"
     data-i18n-unknown-browser="{{ ui.sec_unknown_browser }}"
     data-i18n-unknown-time="{{ ui.sec_unknown_time }}"
     data-i18n-label-system="{{ ui.sec_label_system }}"
-    data-i18n-label-location="{{ ui.sec_label_location }}"
     data-i18n-label-ip="{{ ui.sec_label_ip }}"
     data-i18n-last-active="{{ ui.sec_last_active }}"
     data-i18n-signed-in="{{ ui.sec_signed_in }}"
@@ -67,7 +61,6 @@
 
         <form method="post" autocomplete="off">
             {% csrf_token %}
-            <input type="hidden" name="intent" value="change_password">
 
             <div class="security-form-grid">
                 <div class="security-field security-field--full">
@@ -108,9 +101,9 @@
         id="sessionsSection"
         aria-labelledby="securitySessionsHeading"
         data-browser-icon-base="{% static 'images/security/' %}"
-        data-sessions-endpoint="/security/api/sessions/"
-        data-terminate-endpoint="/security/api/sessions/terminate/"
-        data-terminate-others-endpoint="/security/api/sessions/terminate-others/"
+        data-sessions-endpoint="{% url 'security:active_sessions_api' %}"
+        data-terminate-endpoint="{% url 'security:terminate_session_api' %}"
+        data-terminate-others-endpoint="{% url 'security:terminate_other_sessions_api' %}"
     >
         <div class="security-section__heading">
             <div class="security-section__intro">

@@ -7,11 +7,13 @@ cannot take down the error page itself (especially important for 500).
 
 from __future__ import annotations
 
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
 from django.views.decorators.csrf import requires_csrf_token
 
+from auth.access import home_url, portal_namespace
+from config.http import wants_json
 from config.ui_locale import LANGUAGES, DEFAULT, resolve
 from config.ui_strings import UiText, t
 
@@ -24,6 +26,14 @@ def _language(request) -> str:
         return lang if lang in LANGUAGES else DEFAULT
     except Exception:
         return DEFAULT
+
+
+def _signed_in_home(request) -> str:
+    """Map URL for a signed-in user, or an empty string. Must never raise."""
+    try:
+        return home_url(request.user) if portal_namespace(request.user) else ""
+    except Exception:
+        return ""
 
 
 def _error_context(request, *, status: int, title_key: str, body_key: str, doc_title_key: str):
@@ -62,6 +72,7 @@ def _error_context(request, *, status: int, title_key: str, body_key: str, doc_t
         "error_body": t(lang, body_key),
         "error_doc_title": t(lang, doc_title_key),
         "language_next": next_path,
+        "map_url": _signed_in_home(request),
     }
 
 
@@ -74,6 +85,11 @@ def _render_error(
     doc_title_key: str,
     template_name: str = "errors/error.html",
 ) -> HttpResponse:
+    if request is not None and wants_json(request):
+        message = t(_language(request), body_key)
+        return JsonResponse(
+            {"success": False, "message": message, "detail": message}, status=status
+        )
     html = render_to_string(
         template_name,
         _error_context(

@@ -28,14 +28,7 @@
             return;
         }
 
-        var resp = await fetch(
-            ROAD_DETAILS_URL + encodeURIComponent(String(roadId)) + '/',
-            {
-                method: 'GET',
-                headers: { Accept: 'application/json' },
-                credentials: 'same-origin',
-            }
-        );
+        var resp = await window.apiFetch(ROAD_DETAILS_URL + encodeURIComponent(String(roadId)) + '/');
         var data = await resp.json();
         if (!resp.ok || !data || !data.success || !data.road) {
             if (global.notify && typeof global.notify.tryShow === 'function') {

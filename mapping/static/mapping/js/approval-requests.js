@@ -649,12 +649,7 @@
     }
 
     function refreshApprovalQueue() {
-        fetch('/mapping/api/pending-requests/', {
-            method: 'GET',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
-            }
-        })
+        window.apiFetch('/mapping/api/pending-requests/', { background: true })
         .then(function(response) {
             return response.json();
         })
@@ -701,12 +696,7 @@
     }
 
     function openApprovalRequest(requestId) {
-        fetch('/mapping/api/request/' + requestId + '/', {
-            method: 'GET',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
-            }
-        })
+        window.apiFetch('/mapping/api/request/' + requestId + '/')
         .then(function(response) {
             return response.json();
         })
@@ -1362,11 +1352,8 @@
     }
 
     function approveRequest(requestId) {
-        fetch('/mapping/api/request/' + requestId + '/approve/', {
+        window.apiFetch('/mapping/api/request/' + requestId + '/approve/', {
             method: 'POST',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
-            }
         })
         .then(function(response) {
             return response.json().then(function(data) {
@@ -1529,12 +1516,10 @@
 
     function rejectRequest(requestId, payload) {
         payload = payload || {};
-        fetch('/mapping/api/request/' + requestId + '/reject/', {
+        window.apiFetch('/mapping/api/request/' + requestId + '/reject/', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCookie('csrftoken'),
-                Accept: 'application/json',
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
                 reason: payload.reason || '',
@@ -1574,21 +1559,6 @@
         .catch(function() {
             showToast(uiT('toast_couldnt_reject', "Couldn't reject"), 'error');
         });
-    }
-
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
     }
 
     function initApprovalRequests() {

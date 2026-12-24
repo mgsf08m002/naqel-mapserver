@@ -13,7 +13,7 @@ class Layer(models.Model):
     name = models.CharField(max_length=255)
     uploaded_by = models.ForeignKey(
         User,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="layers",
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)
@@ -51,7 +51,7 @@ class Feature(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     uploaded_at = models.DateTimeField(auto_now=True)
-    uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name="features")
+    uploaded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="features")
 
     def __str__(self):
         return f"Feature {self.id} - {self.layer.name}"

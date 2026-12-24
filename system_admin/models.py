@@ -14,13 +14,11 @@ class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     profile_image = models.ImageField(upload_to='profile_images/', blank=True, null=True)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, blank=True, null=True)
+    # False while the user still signs in with a password set by an administrator.
     password_setup_completed = models.BooleanField(default=False)
     account_creation_date = models.DateField(blank=True, null=True)
     account_creation_time = models.TimeField(blank=True, null=True)
-    # Manager permissions
-    can_access_dashboard = models.BooleanField(default=False)
-    can_access_security = models.BooleanField(default=False)
-    can_access_account_information = models.BooleanField(default=False)
+    # Optional work features. Own account, password and sessions need no permission.
     can_access_layer_uploader = models.BooleanField(default=False)
     can_access_my_edits = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -84,12 +82,13 @@ class PasswordResetRequest(models.Model):
 
 
 class PasswordChangeEvent(models.Model):
-    """Audit row for admin/self password changes (powers Manage Passwords stats)."""
+    """Audit row for admin/self password changes (also counted on Manage Passwords)."""
 
     class Source(models.TextChoices):
         ADMIN_DIRECT = "admin_direct", "Admin direct change"
         FORGOT_REQUEST = "forgot_request", "Forgot password request"
         SELF_SECURITY = "self_security", "Self service (Security)"
+        FIRST_LOGIN = "first_login", "Personal password at first sign-in"
 
     user = models.ForeignKey(
         User,

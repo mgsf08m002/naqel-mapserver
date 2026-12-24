@@ -16,13 +16,7 @@ from mapping.approval_categories import (
     create_pending_road_edit_request,
 )
 from mapping.models import LineEditRequest
-from mapping.edit_list_query import filter_editor_submissions
-from mapping.presentation import (
-    my_edits_page_context,
-    user_edits_apply_immediately,
-    user_is_manager,
-    user_submissions_require_manager_review,
-)
+from mapping.presentation import my_edits_page_context
 from mapping.riyadh_network import (
     current_riyadh_tiles_version,
     live_mutation_flags,
@@ -114,7 +108,7 @@ class RiyadhRoadsMapSyncTests(TestCase):
         self.assertIn("no-store", response["Cache-Control"])
 
 
-class EditApprovalAccessTests(TestCase):
+class MyEditsPageContextTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
         self.manager = user_model.objects.create_user(
@@ -122,30 +116,19 @@ class EditApprovalAccessTests(TestCase):
             email="access_mgr@example.com",
             password="testpass123",
         )
-        UserProfile.objects.create(user=self.manager, role="manager")
+        UserProfile.objects.create(user=self.manager, role="manager", password_setup_completed=True)
         self.editor = user_model.objects.create_user(
             username="access_editor",
             email="access_editor@example.com",
             password="testpass123",
         )
-        UserProfile.objects.create(user=self.editor, role="editor")
+        UserProfile.objects.create(user=self.editor, role="editor", password_setup_completed=True)
         self.admin = user_model.objects.create_user(
             username="access_admin",
             email="access_admin@example.com",
             password="testpass123",
             is_superuser=True,
         )
-
-    def test_user_edits_apply_immediately_for_manager_and_superuser(self):
-        self.assertTrue(user_is_manager(self.manager))
-        self.assertFalse(user_is_manager(self.editor))
-        self.assertFalse(user_is_manager(self.admin))
-        self.assertTrue(user_edits_apply_immediately(self.manager))
-        self.assertTrue(user_edits_apply_immediately(self.admin))
-        self.assertFalse(user_edits_apply_immediately(self.editor))
-        self.assertFalse(user_submissions_require_manager_review(self.manager))
-        self.assertFalse(user_submissions_require_manager_review(self.admin))
-        self.assertTrue(user_submissions_require_manager_review(self.editor))
 
     def test_my_edits_status_filters_only_for_editors(self):
         editor_ctx = my_edits_page_context(self.editor)
@@ -699,6 +682,9 @@ class RiyadhRoadSearchApiTests(TestCase):
             email="search@example.com",
             password="testpass123",
         )
+        UserProfile.objects.create(
+            user=self.user, role="editor", password_setup_completed=True
+        )
         self.client = Client()
         self.client.force_login(self.user)
 
@@ -711,7 +697,7 @@ class RiyadhRoadSearchApiTests(TestCase):
     def test_search_requires_login(self):
         anon = Client()
         response = anon.get(reverse("mapping:riyadh_road_search"), {"q": "king"})
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 401)
 
     @patch("mapping.views.connections")
     def test_search_returns_results(self, mock_connections):
@@ -923,7 +909,7 @@ class MyEditsApiTests(TestCase):
         item = serialize_my_edit_request_item(req)
         self.assertTrue(item["can_open_on_map"])
         self.assertEqual(item["map_road_id"], 108801)
-        self.assertEqual(item["reviewer"]["username"], "rev_user")
+        self.assertEqual(item["reviewer"]["username"], "rev@example.com")
 
     def test_serialize_approved_delete_cannot_open_map(self):
         req = LineEditRequest.objects.create(
@@ -1005,7 +991,7 @@ class PendingRequestsApiTests(TestCase):
         response = self.client.get(reverse("mapping:list_pending_requests"))
         self.assertEqual(response.status_code, 403)
 
-    def test_returns_only_editor_pending_submissions(self):
+    def test_returns_every_pending_submission_to_managers_and_admins(self):
         LineEditRequest.objects.create(
             requester=self.editor,
             geometry=self.geom,
@@ -1024,37 +1010,13 @@ class PendingRequestsApiTests(TestCase):
             status="pending",
             request_category="new_road",
         )
-        self.client.force_login(self.manager)
-        response = self.client.get(reverse("mapping:list_pending_requests"))
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertTrue(payload["success"])
-        self.assertEqual(len(payload["requests"]), 1)
-
-    def test_filter_editor_submissions_excludes_superuser_with_editor_profile(self):
-        user_model = get_user_model()
-        hybrid = user_model.objects.create_user(
-            username="pending_hybrid",
-            email="pending_hybrid@example.com",
-            password="testpass123",
-            is_superuser=True,
-        )
-        UserProfile.objects.create(user=hybrid, role="editor")
-        LineEditRequest.objects.create(
-            requester=hybrid,
-            geometry=self.geom,
-            status="pending",
-            request_category="new_road",
-        )
-        LineEditRequest.objects.create(
-            requester=self.editor,
-            geometry=self.geom,
-            status="pending",
-            request_category="layer_upload",
-        )
-        qs = filter_editor_submissions(LineEditRequest.objects.all())
-        self.assertEqual(qs.count(), 1)
-        self.assertEqual(qs.first().requester_id, self.editor.pk)
+        for reviewer in (self.manager, self.admin):
+            self.client.force_login(reviewer)
+            response = self.client.get(reverse("mapping:list_pending_requests"))
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertTrue(payload["success"])
+            self.assertEqual(len(payload["requests"]), 3)
 
 
 class ManagerReviewHistoryApiTests(TestCase):
@@ -1119,9 +1081,9 @@ class ManagerReviewHistoryApiTests(TestCase):
         payload = response.json()
         self.assertTrue(payload["success"])
         self.assertEqual(len(payload["requests"]), 1)
-        self.assertEqual(payload["requests"][0]["requester"]["username"], "rh_editor")
+        self.assertEqual(payload["requests"][0]["requester"]["username"], "rh_editor@example.com")
 
-    def test_excludes_superuser_self_approval_rows(self):
+    def test_keeps_admin_rows_that_someone_else_reviewed(self):
         user_model = get_user_model()
         admin = user_model.objects.create_user(
             username="rh_admin",
@@ -1129,14 +1091,14 @@ class ManagerReviewHistoryApiTests(TestCase):
             password="testpass123",
             is_superuser=True,
         )
-        UserProfile.objects.create(user=admin, role=None)
+        UserProfile.objects.create(user=admin, role=None, password_setup_completed=True)
         hybrid = user_model.objects.create_user(
             username="rh_hybrid",
             email="rh_hybrid@example.com",
             password="testpass123",
             is_superuser=True,
         )
-        UserProfile.objects.create(user=hybrid, role="editor")
+        UserProfile.objects.create(user=hybrid, role="editor", password_setup_completed=True)
         LineEditRequest.objects.create(
             requester=admin,
             geometry=self.geom,
@@ -1165,9 +1127,9 @@ class ManagerReviewHistoryApiTests(TestCase):
         payload = response.json()
         self.assertTrue(payload["success"])
         usernames = [r["requester"]["username"] for r in payload["requests"]]
-        self.assertNotIn("rh_admin", usernames)
-        self.assertNotIn("rh_hybrid", usernames)
-        self.assertIn("rh_editor", usernames)
+        self.assertNotIn("rh_admin@example.com", usernames)
+        self.assertIn("rh_hybrid@example.com", usernames)
+        self.assertIn("rh_editor@example.com", usernames)
 
     def test_scope_mine_filters_by_reviewer(self):
         LineEditRequest.objects.create(
@@ -1324,7 +1286,7 @@ class ManagerReviewHistoryApiTests(TestCase):
             reviewed_by=self.manager,
         )
         item = serialize_manager_review_history_item(req)
-        self.assertEqual(item["requester"]["username"], "rh_editor")
+        self.assertEqual(item["requester"]["username"], "rh_editor@example.com")
         self.assertNotIn("role", item["requester"])
         self.assertNotIn("reviewer", item)
         self.assertNotIn("reviewed_at", item)

@@ -1,17 +1,7 @@
-{% if request.resolver_match.namespace == 'manager' %}
-    {% url 'manager:upload_profile_image' as account_upload_url %}
-    {% url 'manager:remove_profile_image' as account_remove_url %}
-{% elif request.resolver_match.namespace == 'editor' %}
-    {% url 'editor:upload_profile_image' as account_upload_url %}
-    {% url 'editor:remove_profile_image' as account_remove_url %}
-{% else %}
-    {% url 'system_admin:upload_profile_image' as account_upload_url %}
-    {% url 'system_admin:remove_profile_image' as account_remove_url %}
-{% endif %}
 <div
     class="account-page{% if is_editing %} is-editing{% endif %}"
-    data-upload-url="{{ account_upload_url }}"
-    data-remove-url="{{ account_remove_url }}"
+    data-upload-url="{% url 'upload_profile_image' %}"
+    data-remove-url="{% url 'remove_profile_image' %}"
     data-i18n-photo-added="{{ ui.acct_photo_added }}"
     data-i18n-photo-none="{{ ui.acct_photo_none }}"
     data-i18n-save-crop="{{ ui.acct_save_crop }}"
@@ -36,10 +26,10 @@
             {% endif %}
             <span class="account-avatar__overlay">{{ ui.acct_update_photo }}</span>
         </button>
-        <input id="profileInput" type="file" accept="image/*" class="is-hidden" aria-label="{{ ui.acct_upload_photo_aria }}">
+        <input id="profileInput" type="file" accept="image/jpeg,image/png,image/webp" class="is-hidden" aria-label="{{ ui.acct_upload_photo_aria }}">
 
         <div class="account-hero__identity">
-            <p class="account-hero__name">{{ account_full_name }}</p>
+            <p class="account-hero__name">{{ user.get_full_name|default:user.username }}</p>
             <p class="account-hero__role">{{ account_role_label }}</p>
             <div class="account-hero__photo">
                 <span id="photoState">{% if profile.profile_image %}{{ ui.acct_photo_added }}{% else %}{{ ui.acct_photo_none }}{% endif %}</span>
@@ -48,9 +38,9 @@
         </div>
 
         <div class="account-hero__live">
-            <div class="account-hero__live-row{% if not account_is_active %} is-inactive{% endif %}">
+            <div class="account-hero__live-row">
                 <span class="account-hero__live-dot" aria-hidden="true"></span>
-                {{ account_status }}
+                {{ ui.active }}
             </div>
             <span class="account-hero__live-caption">{{ ui.acct_status_caption }}</span>
         </div>
@@ -84,7 +74,6 @@
 
         <form id="accountForm" method="post">
             {% csrf_token %}
-            <input type="hidden" name="intent" value="update_profile">
 
             <div class="account-grid">
                 <div class="account-tile is-editable">
@@ -95,8 +84,8 @@
                     </span>
                     <div class="account-tile__body">
                         <label class="account-tile__label" for="email">{{ ui.email_address }}</label>
-                        <span class="account-tile__value">{{ account_email }}</span>
-                        <input id="email" class="account-tile__input editable-field" name="email" type="email" value="{{ account_email }}" autocomplete="email" required disabled>
+                        <span class="account-tile__value">{{ user.email }}</span>
+                        <input id="email" class="account-tile__input editable-field" name="email" type="email" value="{{ account_email }}" data-saved-value="{{ user.email }}" autocomplete="email" required disabled>
                     </div>
                 </div>
 
@@ -108,18 +97,30 @@
                     </span>
                     <div class="account-tile__body">
                         <label class="account-tile__label" for="full_name">{{ ui.full_name }}</label>
-                        <span class="account-tile__value">{{ account_full_name }}</span>
-                        <input id="full_name" class="account-tile__input editable-field" name="full_name" type="text" value="{{ account_full_name }}" autocomplete="name" required disabled>
+                        <span class="account-tile__value">{{ user.get_full_name|default:user.username }}</span>
+                        <input id="full_name" class="account-tile__input editable-field" name="full_name" type="text" value="{{ account_full_name }}" data-saved-value="{{ user.get_full_name|default:user.username }}" autocomplete="name" required disabled>
+                    </div>
+                </div>
+
+                <div id="currentPasswordTile" class="account-tile is-editable is-hidden">
+                    <span class="account-tile__icon" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                        </svg>
+                    </span>
+                    <div class="account-tile__body">
+                        <label class="account-tile__label" for="current_password">{{ ui.acct_confirm_with_password }}</label>
+                        <input id="current_password" class="account-tile__input" name="current_password" type="password" autocomplete="current-password" required disabled>
                     </div>
                 </div>
 
                 <div class="account-tile">
                     <span class="account-tile__icon" aria-hidden="true">
-                        <span class="account-status-dot{% if not account_is_active %} is-inactive{% endif %}"></span>
+                        <span class="account-status-dot"></span>
                     </span>
                     <div class="account-tile__body">
                         <span class="account-tile__label">{{ ui.status }}</span>
-                        <span class="account-tile__value">{{ account_status }}</span>
+                        <span class="account-tile__value">{{ ui.active }}</span>
                     </div>
                 </div>
 

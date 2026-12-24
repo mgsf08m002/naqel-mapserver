@@ -107,10 +107,7 @@
         }
 
         try {
-            var resp = await fetch('/mapping/api/riyadh-road/' + idNum + '/', {
-                method: 'GET',
-                headers: { 'Content-Type': 'application/json' },
-            });
+            var resp = await window.apiFetch('/mapping/api/riyadh-road/' + idNum + '/');
             if (!resp.ok) {
                 return {
                     success: false,

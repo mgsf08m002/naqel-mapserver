@@ -165,6 +165,30 @@ class UploaderWorkflowTests(TestCase):
             edit_request.fields_data.get(UPLOAD_SHAPEFILE_FIELD_KEY), "test_layer"
         )
 
+    def test_submitted_layer_cannot_be_reviewed_or_submitted_again(self):
+        self.client.force_login(self.editor)
+        self.layer.status = Layer.Status.SUBMITTED
+        self.layer.save(update_fields=["status"])
+        for name, body in (
+            ("layer_review_action", {"action": "nominate", "feature_id": self.feature.pk}),
+            ("layer_submit", {}),
+        ):
+            response = self.client.post(
+                reverse(name, args=[self.layer.pk]), json.dumps(body), content_type="application/json"
+            )
+            self.assertEqual(response.status_code, 400)
+        self.assertRedirects(
+            self.client.get(reverse("layer_review", args=[self.layer.pk])), reverse("upload")
+        )
+        self.assertFalse(LineEditRequest.objects.exists())
+
+    def test_layers_are_private_to_their_uploader_and_admins(self):
+        url = reverse("layer_review", args=[self.layer.pk])
+        admin = get_user_model().objects.create_superuser("a", "a@example.com", "testpass123")
+        for user, status in ((self.manager, 404), (self.editor, 200), (admin, 200)):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, status)
+
     def test_superuser_self_upload_auto_publishes_on_submit(self):
         admin_layer = Layer.objects.create(
             name="admin_self_layer",

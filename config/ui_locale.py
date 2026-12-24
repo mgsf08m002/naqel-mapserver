@@ -1,12 +1,12 @@
 """UI language preference (English / Arabic) for chrome, logos, and document dir."""
 
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
+from config.http import safe_redirect_path
 from config.ui_strings import UI_JS_KEYS, UiText, catalog_json
 
 SESSION_KEY = "ui_language"
@@ -70,22 +70,15 @@ def ui_locale(request):
     }
 
 
-def _safe_next(request, candidate: str | None) -> str:
-    if candidate and url_has_allowed_host_and_scheme(
-        candidate,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
-        return candidate
-    referer = request.META.get("HTTP_REFERER")
-    if referer:
-        parsed = urlparse(referer)
-        if not parsed.netloc or parsed.netloc == request.get_host():
-            path = parsed.path or "/"
-            if parsed.query:
-                path = f"{path}?{parsed.query}"
-            return path
-    return "/"
+def _return_url(request) -> str:
+    """The page to go back to: the submitted ``next``, else the referring page."""
+    candidate = safe_redirect_path(request, request.POST.get("next") or request.GET.get("next"))
+    if not candidate:
+        referer = urlsplit(safe_redirect_path(request, request.META.get("HTTP_REFERER")))
+        candidate = referer.path + (f"?{referer.query}" if referer.query else "")
+    if not candidate or candidate.startswith(reverse("set_ui_language")):
+        return "/"
+    return candidate
 
 
 @require_http_methods(["GET", "POST"])
@@ -95,14 +88,7 @@ def set_ui_language(request):
         request.POST.get("language") or request.GET.get("language"),
     )
     request.session[SESSION_KEY] = language
-    next_url = _safe_next(
-        request,
-        request.POST.get("next") or request.GET.get("next"),
-    )
-    set_path = reverse("set_ui_language")
-    if next_url.startswith(set_path):
-        next_url = "/"
-    response = redirect(next_url)
+    response = redirect(_return_url(request))
     response.set_cookie(
         COOKIE_NAME,
         language,

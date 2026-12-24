@@ -19,7 +19,6 @@
         userStatus: document.getElementById('userStatus'),
         detailFullName: document.getElementById('detailFullName'),
         detailEmail: document.getElementById('detailEmail'),
-        detailUsername: document.getElementById('detailUsername'),
         detailRole: document.getElementById('detailRole'),
         detailStatus: document.getElementById('detailStatus'),
         detailSuperuser: document.getElementById('detailSuperuser'),
@@ -44,7 +43,7 @@
                 return;
             }
 
-            const response = await fetch(`/system-admin/api/users/${userId}/`);
+            const response = await window.apiFetch(`/system-admin/api/users/${userId}/`);
             const data = await response.json().catch(function() { return null; });
             if (!response.ok || !data || !data.success || !data.user) {
                 showError(fallback);
@@ -81,7 +80,6 @@
 
         elements.detailFullName.textContent = user.full_name || t('not_set', 'Not set');
         elements.detailEmail.textContent = user.email || '-';
-        elements.detailUsername.textContent = user.username || '-';
         elements.detailRole.textContent = roleDisplay;
         elements.detailSuperuser.textContent = user.is_superuser ? t('yes', 'Yes') : t('no', 'No');
         elements.detailCreationDate.textContent = user.account_creation_date || t('not_set', 'Not set');
@@ -106,9 +104,6 @@
         }
         if (user.role === 'editor') {
             return t('role_editor', 'Editor');
-        }
-        if (user.role === 'viewer') {
-            return t('role_viewer', 'Viewer');
         }
         return t('not_assigned', 'Not assigned');
     }

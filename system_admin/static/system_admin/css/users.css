@@ -807,13 +807,6 @@ html[dir='rtl'] .all-users-page-btn svg {
   pointer-events: none;
 }
 
-.users-field__input.is-locked {
-  border-color: transparent;
-  background: var(--gt-line-soft);
-  color: var(--gt-muted);
-  cursor: not-allowed;
-}
-
 .users-steps {
   display: flex;
   align-items: center;

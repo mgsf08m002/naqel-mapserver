@@ -13,20 +13,6 @@
         return fallback != null ? fallback : key;
     }
 
-    function getCookie(name) {
-        if (!document.cookie) {
-            return null;
-        }
-        var cookies = document.cookie.split(';');
-        for (var i = 0; i < cookies.length; i++) {
-            var cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === name + '=') {
-                return decodeURIComponent(cookie.substring(name.length + 1));
-            }
-        }
-        return null;
-    }
-
     function escapeHtml(value) {
         return String(value == null ? '' : value)
             .replace(/&/g, '&amp;')
@@ -266,17 +252,12 @@
     }
 
     function markRead(requestId) {
-        return fetch(
+        return window.apiFetch(
             '/mapping/api/editor-outcome-notifications/' +
                 requestId +
                 '/read/',
             {
                 method: 'POST',
-                headers: {
-                    'X-CSRFToken': getCookie('csrftoken') || '',
-                    Accept: 'application/json',
-                },
-                credentials: 'same-origin',
             }
         ).then(function (response) {
             return response.json().catch(function () {
@@ -327,11 +308,7 @@
     }
 
     function refreshOutcomes() {
-        return fetch('/mapping/api/editor-outcome-notifications/', {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-        })
+        return window.apiFetch('/mapping/api/editor-outcome-notifications/', { background: true })
             .then(function (response) {
                 if (!response.ok) {
                     throw new Error('outcome fetch failed');

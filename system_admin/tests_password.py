@@ -1,21 +1,28 @@
 """Tests for forgot-password requests and admin password reset flows."""
-from datetime import timedelta
+import re
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
-from django.utils import timezone
 
+from auth import throttle
 from system_admin.models import PasswordChangeEvent, PasswordResetRequest, UserProfile
 from system_admin.password_admin import (
-    REQUEST_COOLDOWN,
     apply_admin_temporary_password,
-    create_password_reset_request,
     dismiss_password_reset_request,
+    submit_password_reset_request,
 )
 
 
 User = get_user_model()
+
+
+def pending_request(user):
+    """Ask for a reset like the forgot-password page does, and return the open request."""
+    submit_password_reset_request(user.email, requester_ip="192.0.2.1")
+    return PasswordResetRequest.objects.filter(
+        user=user, status=PasswordResetRequest.Status.PENDING
+    ).first()
 
 
 class PasswordResetHelpersTests(TestCase):
@@ -47,60 +54,31 @@ class PasswordResetHelpersTests(TestCase):
             password_setup_completed=True,
         )
 
-    def test_create_request_for_eligible_user(self):
-        req, err = create_password_reset_request(user=self.editor)
-        self.assertEqual(err, "")
-        self.assertIsNotNone(req)
-        self.assertEqual(req.status, PasswordResetRequest.Status.PENDING)
+    def test_eligible_user_gets_one_pending_request(self):
+        first = pending_request(self.editor)
+        self.assertEqual(first.requester_ip, "192.0.2.1")
+        self.assertEqual(pending_request(self.editor), first)
+        self.assertEqual(PasswordResetRequest.objects.count(), 1)
 
-    def test_second_pending_request_rejected(self):
-        create_password_reset_request(user=self.editor)
-        req, err = create_password_reset_request(user=self.editor)
-        self.assertIsNone(req)
-        self.assertEqual(err, "pending")
+    def test_inactive_and_admin_accounts_are_ignored(self):
+        self.assertIsNone(pending_request(self.inactive))
+        self.assertIsNone(pending_request(self.admin))
 
-    def test_inactive_user_blocked(self):
-        req, err = create_password_reset_request(user=self.inactive)
-        self.assertIsNone(req)
-        self.assertEqual(err, "inactive")
-
-    def test_superuser_blocked(self):
-        req, err = create_password_reset_request(user=self.admin)
-        self.assertIsNone(req)
-        self.assertEqual(err, "not_eligible")
-
-    def test_cooldown_after_resolve(self):
-        req, _ = create_password_reset_request(user=self.editor)
+    def test_can_ask_again_right_after_the_last_request_was_handled(self):
         apply_admin_temporary_password(
             target=self.editor,
             new_password="tempPass99",
             changed_by=self.admin,
             source=PasswordChangeEvent.Source.FORGOT_REQUEST,
-            request=req,
+            reset_request=pending_request(self.editor),
         )
-        again, err = create_password_reset_request(user=self.editor)
-        self.assertIsNone(again)
-        self.assertEqual(err, "cooldown")
-
-    def test_cooldown_after_dismiss(self):
-        req, _ = create_password_reset_request(user=self.editor)
-        dismiss_password_reset_request(request=req, dismissed_by=self.admin)
-        again, err = create_password_reset_request(user=self.editor)
-        self.assertIsNone(again)
-        self.assertEqual(err, "cooldown")
-
-    def test_request_allowed_after_cooldown_expires(self):
-        req, _ = create_password_reset_request(user=self.editor)
-        dismiss_password_reset_request(request=req, dismissed_by=self.admin)
-        PasswordResetRequest.objects.filter(pk=req.pk).update(
-            resolved_at=timezone.now() - REQUEST_COOLDOWN - timedelta(minutes=1)
-        )
-        again, err = create_password_reset_request(user=self.editor)
-        self.assertEqual(err, "")
+        again = pending_request(self.editor)
         self.assertIsNotNone(again)
+        dismiss_password_reset_request(reset_request=again, dismissed_by=self.admin)
+        self.assertIsNotNone(pending_request(self.editor))
 
     def test_admin_direct_change_cancels_pending_and_forces_setup(self):
-        create_password_reset_request(user=self.editor)
+        pending_request(self.editor)
         apply_admin_temporary_password(
             target=self.editor,
             new_password="tempPass88",
@@ -145,35 +123,23 @@ class ForgotPasswordViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Forgot password?")
 
-    def test_unknown_email(self):
-        response = self.client.post(
-            reverse("auth:forgot_password"),
-            {"email": "missing@example.com"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No account found for that email.")
+    def test_answer_never_reveals_whether_the_account_exists(self):
+        url = reverse("auth:forgot_password")
+        answers = set()
+        for email in ("missing@example.com", "Editor@Example.com ", "editor@example.com"):
+            response = self.client.post(url, {"email": email})
+            self.assertTrue(response.context["request_submitted"])
+            answers.add(re.sub(r'value="[^"]*"', "", response.content.decode()))
+        self.assertEqual(len(answers), 1)
+        self.assertEqual(PasswordResetRequest.objects.get().user, self.editor)
 
-    def test_successful_request(self):
-        response = self.client.post(
-            reverse("auth:forgot_password"),
-            {"email": "editor@example.com"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Request submitted")
-        self.assertTrue(
-            PasswordResetRequest.objects.filter(
-                user=self.editor,
-                status=PasswordResetRequest.Status.PENDING,
-            ).exists()
-        )
-
-    def test_duplicate_pending_shows_error(self):
-        create_password_reset_request(user=self.editor)
-        response = self.client.post(
-            reverse("auth:forgot_password"),
-            {"email": "editor@example.com"},
-        )
-        self.assertContains(response, "already pending")
+    def test_requests_are_limited_per_address(self):
+        url = reverse("auth:forgot_password")
+        for _ in range(throttle.RESET_REQUEST_PER_ADDRESS.attempts):
+            self.client.post(url, {"email": "missing@example.com"})
+        response = self.client.post(url, {"email": "editor@example.com"})
+        self.assertContains(response, "Too many attempts")
+        self.assertFalse(PasswordResetRequest.objects.exists())
 
 
 class AdminPasswordViewsTests(TestCase):
@@ -197,13 +163,13 @@ class AdminPasswordViewsTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_hub_shows_pending_count(self):
-        create_password_reset_request(user=self.editor)
+        pending_request(self.editor)
         response = self.client.get(reverse("system_admin:manage_passwords"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["pending_requests"], 1)
 
     def test_direct_change_password(self):
-        create_password_reset_request(user=self.editor)
+        pending_request(self.editor)
         search = self.client.post(
             reverse("system_admin:change_user_password"),
             {"intent": "search_user", "search_email": "editor@example.com"},
@@ -221,14 +187,14 @@ class AdminPasswordViewsTests(TestCase):
             },
         )
         self.assertEqual(result.status_code, 200)
-        self.assertTrue(result.context["password_set"])
+        self.assertContains(result, "BrandNew99")
         self.editor.refresh_from_db()
         self.editor.profile.refresh_from_db()
         self.assertTrue(self.editor.check_password("BrandNew99"))
         self.assertFalse(self.editor.profile.password_setup_completed)
 
     def test_resolve_request_from_queue(self):
-        req, _ = create_password_reset_request(user=self.editor)
+        req = pending_request(self.editor)
         response = self.client.post(
             reverse("system_admin:password_requests"),
             {
@@ -251,7 +217,7 @@ class AdminPasswordViewsTests(TestCase):
         )
 
     def test_dismiss_request(self):
-        req, _ = create_password_reset_request(user=self.editor)
+        req = pending_request(self.editor)
         response = self.client.post(
             reverse("system_admin:password_requests"),
             {"intent": "dismiss_request", "request_id": req.pk},

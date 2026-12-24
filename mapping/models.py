@@ -14,7 +14,7 @@ class LineEditRequest(models.Model):
         ('rejected', 'Rejected'),
     ]
 
-    requester = models.ForeignKey(User, on_delete=models.CASCADE, related_name='line_edit_requests')
+    requester = models.ForeignKey(User, on_delete=models.PROTECT, related_name='line_edit_requests')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     request_category = models.CharField(
         max_length=32,
@@ -126,7 +126,7 @@ class LineEditRequest(models.Model):
     reviewed_at = models.DateTimeField(null=True, blank=True)
     reviewed_by = models.ForeignKey(
         User, 
-        on_delete=models.SET_NULL, 
+        on_delete=models.PROTECT,
         null=True, 
         blank=True, 
         related_name='reviewed_line_edits'

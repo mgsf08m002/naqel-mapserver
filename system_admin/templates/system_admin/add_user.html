@@ -25,7 +25,6 @@
             <section class="users-form-card">
                 <form method="post">
                     {% csrf_token %}
-                    <input type="hidden" name="intent" value="add_user">
 
                     <div id="userDetailsForm">
                         <div class="users-form-grid">
@@ -33,14 +32,14 @@
                                 <label for="full_name" class="users-field__label">
                                     {{ ui.full_name }}
                                 </label>
-                                <input id="full_name" name="full_name" type="text" required class="users-field__input" placeholder="{{ ui.add_user_placeholder_name }}" autocomplete="name">
+                                <input id="full_name" name="full_name" type="text" required value="{{ submitted.full_name }}" class="users-field__input" placeholder="{{ ui.add_user_placeholder_name }}" autocomplete="name">
                             </div>
 
                             <div class="users-field">
                                 <label for="email" class="users-field__label">
                                     {{ ui.email_address }}
                                 </label>
-                                <input id="email" name="email" type="email" required class="users-field__input" placeholder="{{ ui.add_user_placeholder_email }}" autocomplete="email">
+                                <input id="email" name="email" type="email" required value="{{ submitted.email }}" class="users-field__input" placeholder="{{ ui.add_user_placeholder_email }}" autocomplete="email">
                             </div>
 
                             <div class="users-field">
@@ -76,8 +75,8 @@
                                 <div class="users-field__select">
                                     <select id="role" name="role" required class="users-field__input">
                                         <option value="">{{ ui.add_user_select_role }}</option>
-                                        <option value="manager">{{ ui.role_manager }}</option>
-                                        <option value="editor">{{ ui.role_editor }}</option>
+                                        <option value="manager"{% if submitted.role == 'manager' %} selected{% endif %}>{{ ui.role_manager }}</option>
+                                        <option value="editor"{% if submitted.role == 'editor' %} selected{% endif %}>{{ ui.role_editor }}</option>
                                     </select>
                                 </div>
                             </div>
@@ -96,32 +95,8 @@
                         </div>
 
                         <div class="users-permissions__list">
-                            <label id="dashboardPermissionLabel" class="users-perm is-hidden">
-                                <input type="checkbox" name="can_access_dashboard" id="can_access_dashboard">
-                                <span>
-                                    <span class="users-perm__title">{{ ui.add_user_perm_dashboard }}</span>
-                                    <span class="users-perm__desc">{{ ui.add_user_perm_dashboard_desc }}</span>
-                                </span>
-                            </label>
-
                             <label class="users-perm">
-                                <input type="checkbox" name="can_access_security" id="can_access_security">
-                                <span>
-                                    <span class="users-perm__title">{{ ui.add_user_perm_security }}</span>
-                                    <span class="users-perm__desc" id="securityDescription">{{ ui.add_user_perm_security_desc }}</span>
-                                </span>
-                            </label>
-
-                            <label class="users-perm">
-                                <input type="checkbox" name="can_access_account_information" id="can_access_account_information">
-                                <span>
-                                    <span class="users-perm__title">{{ ui.add_user_perm_account }}</span>
-                                    <span class="users-perm__desc" id="accountInfoDescription">{{ ui.add_user_perm_account_desc }}</span>
-                                </span>
-                            </label>
-
-                            <label class="users-perm">
-                                <input type="checkbox" name="can_access_layer_uploader" id="can_access_layer_uploader">
+                                <input type="checkbox" name="can_access_layer_uploader" id="can_access_layer_uploader"{% if submitted.can_access_layer_uploader %} checked{% endif %}>
                                 <span>
                                     <span class="users-perm__title">{{ ui.add_user_perm_uploader }}</span>
                                     <span class="users-perm__desc">{{ ui.add_user_perm_uploader_desc }}</span>
@@ -129,7 +104,7 @@
                             </label>
 
                             <label class="users-perm">
-                                <input type="checkbox" name="can_access_my_edits" id="can_access_my_edits">
+                                <input type="checkbox" name="can_access_my_edits" id="can_access_my_edits"{% if submitted.can_access_my_edits %} checked{% endif %}>
                                 <span>
                                     <span class="users-perm__title">{{ ui.add_user_perm_edits }}</span>
                                     <span class="users-perm__desc">{{ ui.add_user_perm_edits_desc }}</span>
@@ -181,5 +156,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/password-fields.js' %}?v={{ asset_v }}"></script>
 <script src="{% static 'system_admin/js/add_user.js' %}?v={{ asset_v }}"></script>
 {% endblock %}

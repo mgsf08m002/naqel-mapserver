@@ -120,16 +120,14 @@
                         </div>
 
                         <div class="users-field">
-                            <label for="role_display" class="users-field__label">{{ ui.role }}</label>
-                            <div class="users-field__control">
-                                <span class="users-field__lead-icon" aria-hidden="true">
-                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                                    </svg>
-                                </span>
-                                <input id="role_display" type="text" class="users-field__input users-field__input--lead is-locked" value="{% if user_profile.role == 'manager' %}{{ ui.role_manager }}{% elif user_profile.role == 'editor' %}{{ ui.role_editor }}{% else %}{{ ui.not_assigned }}{% endif %}" readonly tabindex="-1" aria-readonly="true">
+                            <label for="role" class="users-field__label">{{ ui.role }}</label>
+                            <div class="users-field__select">
+                                <select id="role" name="role" required class="users-field__input">
+                                    {% if not managed_profile.role %}<option value="">{{ ui.add_user_select_role }}</option>{% endif %}
+                                    <option value="manager"{% if managed_profile.role == 'manager' %} selected{% endif %}>{{ ui.role_manager }}</option>
+                                    <option value="editor"{% if managed_profile.role == 'editor' %} selected{% endif %}>{{ ui.role_editor }}</option>
+                                </select>
                             </div>
-                            <p class="users-field__hint">{{ ui.edit_user_role_locked }}</p>
                         </div>
                     </div>
 

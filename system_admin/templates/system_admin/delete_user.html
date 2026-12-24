@@ -78,9 +78,9 @@
                     {{ ui.delete_user_search_hint }}
                 </p>
                 {% else %}
-                <p class="users-info-banner users-info-banner--danger">
+                <p class="users-info-banner{% if not keep_account %} users-info-banner--danger{% endif %}">
                     <span class="users-info-banner__icon" aria-hidden="true">!</span>
-                    {{ ui.delete_user_danger }}
+                    {% if keep_account %}{{ ui.delete_user_keep }}{% else %}{{ ui.delete_user_danger }}{% endif %}
                 </p>
 
                 <div class="users-meta-card">
@@ -99,7 +99,7 @@
                         </div>
                         <div class="users-meta-card__item">
                             <span class="users-meta-card__label">{{ ui.role }}</span>
-                            <span class="users-meta-card__value">{% if user_profile.role == 'manager' %}{{ ui.role_manager }}{% elif user_profile.role == 'editor' %}{{ ui.role_editor }}{% else %}{{ ui.not_assigned }}{% endif %}</span>
+                            <span class="users-meta-card__value">{{ role_display }}</span>
                         </div>
                         <div class="users-meta-card__item">
                             <span class="users-meta-card__label">{{ ui.edit_user_account_status }}</span>
@@ -131,21 +131,25 @@
                     </div>
                 </div>
 
-                <form id="delete-user-form" method="post">
+                <form method="post"{% if not keep_account %} id="delete-user-form"{% endif %}>
                     {% csrf_token %}
-                    <input type="hidden" name="intent" value="delete_user">
+                    <input type="hidden" name="intent" value="{% if keep_account %}deactivate_user{% else %}delete_user{% endif %}">
                     <input type="hidden" name="user_id" value="{{ user_to_delete.id }}">
                     <div class="users-form-actions">
                         <a href="{% url 'system_admin:delete_user' %}" class="users-btn">{{ ui.back }}</a>
+                        {% if not keep_account %}
                         <button type="submit" class="users-btn users-btn--danger">{{ ui.delete_user_btn }}</button>
+                        {% elif user_to_delete.is_active %}
+                        <button type="submit" class="users-btn users-btn--primary">{{ ui.delete_user_deactivate }}</button>
+                        {% endif %}
                     </div>
                 </form>
                 {% endif %}
             </section>
         </div>
 
-        <aside class="users-team gt-contours" aria-label="{% if user_to_delete %}{{ ui.delete_user_aside_confirm_title }}{% else %}{{ ui.delete_user_aside_title }}{% endif %}">
-            {% if not user_to_delete %}
+        <aside class="users-team gt-contours" aria-label="{% if user_to_delete and not keep_account %}{{ ui.delete_user_aside_confirm_title }}{% else %}{{ ui.delete_user_aside_title }}{% endif %}">
+            {% if not user_to_delete or keep_account %}
             <h2 class="users-team__title">{{ ui.delete_user_aside_title }}</h2>
             <p class="users-team__copy">{{ ui.delete_user_aside_copy }}</p>
             {% else %}

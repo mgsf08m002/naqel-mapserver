@@ -2,26 +2,18 @@
 
 from __future__ import annotations
 
-import ipaddress
-import json
-import logging
-import urllib.error
-import urllib.request
 from datetime import timedelta
 
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.models import Session
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from config.http import client_ip
 from security.models import UserSession
-
-logger = logging.getLogger(__name__)
 
 USER_AGENT_MAX_LEN = 512
 LAST_SEEN_MIN_INTERVAL = timedelta(seconds=60)
 IP_UA_REFRESH_INTERVAL = timedelta(minutes=5)
-LOCATION_REFRESH_INTERVAL = timedelta(hours=12)
-LOCATION_HTTP_TIMEOUT = 1.5
 
 ICON_BROWSERS = frozenset(
     {"chrome", "edge", "firefox", "opera", "safari", "brave", "samsung", "chromium"}
@@ -38,12 +30,6 @@ _BROWSER_LABELS = {
     "chromium": "Chromium",
     "other": "Unknown browser",
 }
-
-def get_client_ip(request) -> str:
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or ""
-    return (request.META.get("REMOTE_ADDR") or "").strip()
 
 
 def get_user_agent(request) -> str:
@@ -120,47 +106,8 @@ def detect_device_type(user_agent: str) -> str:
     return UserSession.DeviceType.DESKTOP
 
 
-def _is_private_ip(ip: str) -> bool:
-    try:
-        return ipaddress.ip_address(ip).is_private or ipaddress.ip_address(ip).is_loopback
-    except ValueError:
-        return True
-
-
-def resolve_approx_location(ip: str) -> str:
-    """Best-effort city/country label. Never raises; safe for request path."""
-    ip = (ip or "").strip()
-    if not ip:
-        return "Unknown location"
-    if _is_private_ip(ip):
-        return "Local network"
-
-    url = f"http://ip-api.com/json/{ip}?fields=status,country,city,message"
-    try:
-        with urllib.request.urlopen(url, timeout=LOCATION_HTTP_TIMEOUT) as resp:
-            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
-        logger.debug("location lookup failed for %s: %s", ip, exc)
-        return "Unknown location"
-
-    if payload.get("status") != "success":
-        return "Unknown location"
-    city = (payload.get("city") or "").strip()
-    country = (payload.get("country") or "").strip()
-    if city and country:
-        return f"{city}, {country}"
-    return country or city or "Unknown location"
-
-
 def _parse_iso(value: str | None):
-    if not value:
-        return None
-    parsed = parse_datetime(value)
-    if parsed is None:
-        return None
-    if timezone.is_naive(parsed):
-        return timezone.make_aware(parsed, timezone.utc)
-    return parsed
+    return parse_datetime(value) if value else None
 
 
 def _stale(previous_iso: str | None, interval: timedelta) -> bool:
@@ -170,93 +117,43 @@ def _stale(previous_iso: str | None, interval: timedelta) -> bool:
     return timezone.now() - previous >= interval
 
 
-def _dt_stale(previous, interval: timedelta) -> bool:
-    if previous is None:
-        return True
-    if timezone.is_naive(previous):
-        previous = timezone.make_aware(previous, timezone.utc)
-    return timezone.now() - previous >= interval
-
-
 def _ensure_session_key(request) -> str | None:
     if not request.session.session_key:
         request.session.save()
     return request.session.session_key
 
 
-def sync_user_session_record(request, *, force_location: bool = False) -> None:
-    """Upsert the UserSession row for the current request session."""
-    user = getattr(request, "user", None)
-    if user is None or isinstance(user, AnonymousUser) or not user.is_authenticated:
-        return
-
-    session_key = _ensure_session_key(request)
-    if not session_key:
-        return
-
+def sync_user_session_record(request) -> None:
+    """Copy the current session's metadata to its UserSession row."""
     session = request.session
-    ip = session.get("client_ip") or get_client_ip(request)
-    ua = session.get("user_agent") or get_user_agent(request)
-    browser = detect_browser(ua)
-    os_name = detect_os(ua)
-    device_type = detect_device_type(ua)
-    created_at = _parse_iso(session.get("session_created_at")) or timezone.now()
-    last_seen_at = _parse_iso(session.get("last_seen_at")) or timezone.now()
-
-    record, _created = UserSession.objects.get_or_create(
+    session_key = _ensure_session_key(request)
+    user_agent = session.get("user_agent", "")
+    now = timezone.now()
+    UserSession.objects.update_or_create(
         session_key=session_key,
         defaults={
-            "user": user,
-            "client_ip": ip,
-            "user_agent": ua,
-            "browser": browser,
-            "os_name": os_name,
-            "device_type": device_type,
-            "created_at": created_at,
-            "last_seen_at": last_seen_at,
+            "user": request.user,
+            "client_ip": session.get("client_ip", ""),
+            "user_agent": user_agent,
+            "browser": detect_browser(user_agent),
+            "os_name": detect_os(user_agent),
+            "device_type": detect_device_type(user_agent),
+            "created_at": _parse_iso(session.get("session_created_at")) or now,
+            "last_seen_at": _parse_iso(session.get("last_seen_at")) or now,
         },
     )
 
-    ip_changed = bool(ip) and record.client_ip != ip
-    needs_location = force_location or not record.location_label or ip_changed or _dt_stale(
-        record.location_resolved_at,
-        LOCATION_REFRESH_INTERVAL,
-    )
 
-    record.user = user
-    record.client_ip = ip
-    record.user_agent = ua
-    record.browser = browser
-    record.os_name = os_name
-    record.device_type = device_type
-    record.created_at = min(record.created_at, created_at) if record.created_at else created_at
-    record.last_seen_at = last_seen_at
-
-    if needs_location:
-        record.location_label = resolve_approx_location(ip)
-        record.location_resolved_at = timezone.now()
-
-    record.save()
-
-
-def stamp_session_metadata(request, *, force: bool = False) -> None:
-    """Write IP / UA / timestamps onto the Django session and sync UserSession."""
+def stamp_session_metadata(request) -> None:
+    """Record the device on a session that was just created or given a new key."""
     session = request.session
     now_iso = timezone.now().isoformat()
-    ip = get_client_ip(request)
-    ua = get_user_agent(request)
-
-    if force or not session.get("client_ip"):
-        session["client_ip"] = ip
-    if force or not session.get("user_agent"):
-        session["user_agent"] = ua
-    if "session_created_at" not in session:
-        session["session_created_at"] = now_iso
-
+    session["client_ip"] = client_ip(request)
+    session["user_agent"] = get_user_agent(request)
+    session.setdefault("session_created_at", now_iso)
     session["last_seen_at"] = now_iso
     session["session_meta_refreshed_at"] = now_iso
-    _ensure_session_key(request)
-    sync_user_session_record(request, force_location=force)
+    sync_user_session_record(request)
 
 
 def touch_session_activity(request) -> None:
@@ -279,15 +176,14 @@ def touch_session_activity(request) -> None:
         return
 
     if refresh_identity:
-        session["client_ip"] = get_client_ip(request)
+        session["client_ip"] = client_ip(request)
         session["user_agent"] = get_user_agent(request)
         session["session_meta_refreshed_at"] = now_iso
 
     if refresh_seen or refresh_identity:
         session["last_seen_at"] = now_iso
 
-    _ensure_session_key(request)
-    sync_user_session_record(request, force_location=refresh_identity)
+    sync_user_session_record(request)
 
 
 def delete_user_session_record(session_key: str | None) -> None:
@@ -296,7 +192,16 @@ def delete_user_session_record(session_key: str | None) -> None:
     UserSession.objects.filter(session_key=session_key).delete()
 
 
-def delete_user_session_records_for_keys(session_keys: list[str]) -> None:
-    if not session_keys:
-        return
-    UserSession.objects.filter(session_key__in=session_keys).delete()
+def end_sessions(user, *, keep_key: str | None = None) -> int:
+    """Sign ``user`` out everywhere, except in the session ``keep_key``."""
+    records = UserSession.objects.filter(user=user).exclude(session_key=keep_key)
+    keys = list(records.values_list("session_key", flat=True))
+    Session.objects.filter(session_key__in=keys).delete()
+    records.filter(session_key__in=keys).delete()
+    return len(keys)
+
+
+def purge_expired_sessions() -> None:
+    """Drop expired sessions and the device records they leave behind."""
+    Session.objects.filter(expire_date__lt=timezone.now()).delete()
+    UserSession.objects.exclude(session_key__in=Session.objects.values("session_key")).delete()

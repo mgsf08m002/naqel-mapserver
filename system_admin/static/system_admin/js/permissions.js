@@ -153,7 +153,7 @@
     async function fetchUsers() {
         try {
             showLoading();
-            const response = await fetch('/system-admin/api/permissions/');
+            const response = await window.apiFetch('/system-admin/api/permissions/');
             const data = await response.json();
             if (data.success) {
                 state.users = data.users || [];

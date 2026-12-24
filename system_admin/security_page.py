@@ -1,76 +1,62 @@
-"""Shared Security page render + self-service password change."""
+"""The Security page: everyone manages their own password and signed-in devices here."""
 
 from django.contrib import messages
-from django.contrib.auth import logout
 from django.shortcuts import redirect, render
 
+from auth import throttle
+from auth.access import portal_namespace
+from auth.passwords import password_errors
 from config.ui_strings import t
 
 from .models import PasswordChangeEvent
-from .password_admin import flush_user_sessions
+from .password_admin import set_own_password
 
 
-_AUDIENCE_SUBTITLE_KEY = {
-    "admin": "sec_subtitle_admin",
-    "manager": "sec_subtitle_manager",
-    "editor": "sec_subtitle_editor",
-}
-
-
-def _ui_lang(request) -> str:
-    return getattr(request, "ui_language", None) or "en"
-
-
-def _change_own_password(request, lang: str):
-    """
-    Apply a self-service password change for the current user.
-
-    On success returns a redirect response. On validation failure, pushes
-    error messages and returns None so the page can re-render.
-    """
-    current_password = request.POST.get("current_password", "").strip()
-    new_password = request.POST.get("new_password", "").strip()
-    confirm_password = request.POST.get("confirm_password", "").strip()
-
-    errors = []
-    if not current_password or not new_password or not confirm_password:
-        errors.append(t(lang, "msg_sec_fields_required"))
-    if current_password and not request.user.check_password(current_password):
-        errors.append(t(lang, "msg_sec_current_incorrect"))
-    if new_password and len(new_password) < 8:
-        errors.append(t(lang, "msg_sec_password_short"))
-    if new_password and confirm_password and new_password != confirm_password:
-        errors.append(t(lang, "msg_sec_password_mismatch"))
-
-    if errors:
-        for err in errors:
-            messages.error(request, err)
-        return None
-
+def current_password_error(request, password: str) -> str:
+    """UI string key for a wrong or over-tried current password, or an empty string."""
     user = request.user
-    user.set_password(new_password)
-    user.save()
-    PasswordChangeEvent.objects.create(
-        user=user,
-        changed_by=user,
-        source=PasswordChangeEvent.Source.SELF_SECURITY,
+    if not password:
+        return "msg_sec_current_required"
+    if not throttle.allow(throttle.PASSWORD_CHECK_PER_USER, user.pk):
+        return "too_many_attempts"
+    if not user.check_password(password):
+        return "msg_sec_current_incorrect"
+    throttle.clear(throttle.PASSWORD_CHECK_PER_USER, user.pk)
+    return ""
+
+
+def _password_change_errors(request, new_password: str, lang: str) -> list[str]:
+    if error := current_password_error(request, request.POST.get("current_password", "")):
+        return [t(lang, error)]
+    return password_errors(
+        new_password,
+        request.POST.get("confirm_password", ""),
+        user=request.user,
+        lang=lang,
+        must_differ=True,
     )
-    flush_user_sessions(user)
-    logout(request)
-    return redirect("/login/?password_changed=1")
 
 
-def render_security_page(request, audience: str):
-    """Render the shared Security page for admin / manager / editor."""
-    lang = _ui_lang(request)
-    context = {
-        "page_title": t(lang, f"sec_doc_title_{audience}"),
-        "security_subtitle": t(lang, _AUDIENCE_SUBTITLE_KEY[audience]),
-    }
+def security_view(request):
+    lang = request.ui_language
+    if request.method == "POST":
+        new_password = request.POST.get("new_password", "")
+        errors = _password_change_errors(request, new_password, lang)
+        if not errors:
+            set_own_password(
+                request, new_password, source=PasswordChangeEvent.Source.SELF_SECURITY
+            )
+            messages.success(request, t(lang, "msg_sec_password_updated"))
+            return redirect(request.path)
+        for error in errors:
+            messages.error(request, error)
 
-    if request.method == "POST" and request.POST.get("intent") == "change_password":
-        response = _change_own_password(request, lang)
-        if response is not None:
-            return response
-
-    return render(request, "mapping/security.html", context)
+    role = portal_namespace(request.user)
+    return render(
+        request,
+        "mapping/security.html",
+        {
+            "page_title": t(lang, f"sec_doc_title_{role}"),
+            "security_subtitle": t(lang, f"sec_subtitle_{role}"),
+        },
+    )

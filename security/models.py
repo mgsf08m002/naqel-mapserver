@@ -8,7 +8,7 @@ class UserSession(models.Model):
     First-class device/session record for the Security Active Sessions UI.
 
     Django's Session row remains the auth source of truth. This model stores
-    enriched metadata (browser, OS, device, approximate location) keyed by
+    enriched metadata (browser, OS, device) keyed by
     session_key so the Security page can show professional session details.
     """
 
@@ -33,10 +33,8 @@ class UserSession(models.Model):
         choices=DeviceType.choices,
         default=DeviceType.UNKNOWN,
     )
-    location_label = models.CharField(max_length=128, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)
     last_seen_at = models.DateTimeField(default=timezone.now)
-    location_resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-last_seen_at"]

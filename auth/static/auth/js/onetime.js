@@ -275,12 +275,10 @@ document.addEventListener('DOMContentLoaded', function () {
         submitBtn.textContent = t('creating_account');
 
         try {
-            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-            const response = await fetch('/api/onetime/', {
+            const response = await window.apiFetch('/api/onetime/', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(formData),
             });

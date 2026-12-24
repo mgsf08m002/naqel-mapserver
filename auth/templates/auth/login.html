@@ -59,6 +59,7 @@
 
                     <form id="loginForm" class="auth-form" novalidate>
                         {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next_url }}">
 
                         <div class="auth-field">
                             <label for="email" class="auth-field__label">{{ ui.email_address }}</label>
@@ -73,12 +74,13 @@
                             >
                         </div>
 
-                        <div id="passwordStep" class="auth-field" hidden>
+                        <div class="auth-field">
                             <label for="password" class="auth-field__label">{{ ui.password }}</label>
                             <input
                                 type="password"
                                 id="password"
                                 name="password"
+                                required
                                 autocomplete="current-password"
                                 placeholder="{{ ui.password_placeholder }}"
                                 class="auth-field__input"
@@ -90,8 +92,8 @@
 
                         <div id="errorMessage" class="auth-error" role="alert"></div>
 
-                        <button type="submit" id="loginContinueBtn" class="auth-primary-btn">
-                            {{ ui.continue }}
+                        <button type="submit" id="loginSubmitBtn" class="auth-primary-btn">
+                            {{ ui.sign_in }}
                         </button>
                     </form>
                 </div>

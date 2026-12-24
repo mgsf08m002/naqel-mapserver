@@ -294,11 +294,7 @@
     function fetchItems() {
         setViewState('loading');
 
-        fetch(buildApiUrl(), {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin'
-        })
+        window.apiFetch(buildApiUrl())
             .then(function (res) {
                 return res.json().then(function (data) {
                     return { ok: res.ok, data: data };

@@ -1,21 +1,17 @@
-import json
 import logging
 
 import fiona
-from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from auth.access import home_url
 from config.api_errors import client_message, json_detail_error
-from mapping.presentation import map_url
+from config.http import json_object
 
-from .access import (
-    can_access_uploader_review,
-    enforce_layer_uploader_access,
-    enforce_uploader_review_access,
-)
+from .access import draft_layer_api, uploader_page, visible_layer_or_404
 from .api import (
     feature_detail_dict,
     features_geojson,
@@ -63,13 +59,6 @@ _DOMAIN_MESSAGE_KEYS = {
 }
 
 
-def _json_forbidden(request=None):
-    return JsonResponse(
-        {"detail": client_message(request, "access_denied", fallback="Access denied")},
-        status=403,
-    )
-
-
 def _domain_detail(request, exc: Exception) -> str:
     message = str(exc)
     key = _DOMAIN_MESSAGE_KEYS.get(message)
@@ -78,13 +67,6 @@ def _domain_detail(request, exc: Exception) -> str:
     if message.startswith("Unsupported geometry type"):
         return client_message(request, "lu_err_unsupported_geom")
     return client_message(request, "generic_error")
-
-
-def _parse_action_body(request):
-    try:
-        return json.loads(request.body.decode() or "{}")
-    except json.JSONDecodeError:
-        return None
 
 
 def _parse_feature_id(body) -> int | None:
@@ -199,12 +181,8 @@ def _validate_template_context(request, selected: str, shp_path: str, **extra):
     )
 
 
-@login_required
+@uploader_page
 def upload_view(request):
-    denied = enforce_layer_uploader_access(request)
-    if denied:
-        return denied
-
     if request.method == "POST":
         if "selected" in request.POST:
             request.session["selected"] = request.POST.get("selected")
@@ -245,12 +223,8 @@ def upload_view(request):
     return render(request, "layer_uploader/upload.html", upload_flow_context(request))
 
 
-@login_required
+@uploader_page
 def validate_view(request):
-    denied = enforce_layer_uploader_access(request)
-    if denied:
-        return denied
-
     temp_dir = request.session.get("temp_dir")
     selected = request.session.get("selected")
     if not temp_dir or not selected:
@@ -313,29 +287,26 @@ def validate_view(request):
     )
 
 
-@login_required
+@uploader_page
 def success_view(request):
-    denied = enforce_layer_uploader_access(request)
-    if denied:
-        return denied
     return render(
         request,
         "layer_uploader/success.html",
         upload_flow_context(
             request,
-            map_url=map_url(request.user),
+            map_url=home_url(request.user),
             auto_published=request.GET.get("auto_published") == "1",
             submitted_to_manager=request.GET.get("submitted") == "1",
         ),
     )
 
 
-@login_required
+@uploader_page
 def review_view(request, layer_id):
-    layer = get_object_or_404(Layer, pk=layer_id)
-    denied = enforce_uploader_review_access(request, layer)
-    if denied:
-        return denied
+    layer = visible_layer_or_404(request.user, layer_id)
+    if layer.status != Layer.Status.DRAFT:
+        messages.info(request, client_message(request, "lu_err_already_submitted"))
+        return redirect("upload")
     return render(
         request,
         "layer_uploader/review.html",
@@ -343,12 +314,9 @@ def review_view(request, layer_id):
     )
 
 
-@login_required
+@draft_layer_api
 @require_http_methods(["GET"])
-def review_geojson_view(request, layer_id):
-    layer = get_object_or_404(Layer, pk=layer_id)
-    if not can_access_uploader_review(request.user, layer):
-        return _json_forbidden(request)
+def review_geojson_view(request, layer):
     bbox = parse_bbox_param(request.GET.get("bbox"))
     payload = features_geojson(
         layer.pk,
@@ -358,12 +326,9 @@ def review_geojson_view(request, layer_id):
     return JsonResponse(payload)
 
 
-@login_required
+@draft_layer_api
 @require_http_methods(["GET"])
-def review_table_json_view(request, layer_id):
-    layer = get_object_or_404(Layer, pk=layer_id)
-    if not can_access_uploader_review(request.user, layer):
-        return _json_forbidden(request)
+def review_table_json_view(request, layer):
     list_all = parse_list_all_param(request.GET.get("list"))
     page, page_size = parse_table_pagination(
         request.GET.get("page"),
@@ -388,12 +353,9 @@ def review_table_json_view(request, layer_id):
     return JsonResponse(payload)
 
 
-@login_required
+@draft_layer_api
 @require_http_methods(["GET"])
-def review_feature_json_view(request, layer_id, feature_id):
-    layer = get_object_or_404(Layer, pk=layer_id)
-    if not can_access_uploader_review(request.user, layer):
-        return _json_forbidden(request)
+def review_feature_json_view(request, layer, feature_id):
     feature = get_object_or_404(
         Feature,
         pk=feature_id,
@@ -403,14 +365,10 @@ def review_feature_json_view(request, layer_id, feature_id):
     return JsonResponse(feature_detail_dict(feature))
 
 
-@login_required
+@draft_layer_api
 @require_http_methods(["POST"])
-def review_action_view(request, layer_id):
-    layer = get_object_or_404(Layer, pk=layer_id)
-    if not can_access_uploader_review(request.user, layer):
-        return _json_forbidden(request)
-
-    body = _parse_action_body(request)
+def review_action_view(request, layer):
+    body = json_object(request)
     if body is None:
         return json_detail_error(
             request,
@@ -432,14 +390,9 @@ def review_action_view(request, layer_id):
     return JsonResponse(payload)
 
 
-@login_required
+@draft_layer_api
 @require_http_methods(["POST"])
-def submit_layer_view(request, layer_id):
-    layer = get_object_or_404(Layer, pk=layer_id)
-    denied = enforce_uploader_review_access(request, layer)
-    if denied:
-        return denied
-
+def submit_layer_view(request, layer):
     try:
         result = submit_layer(layer, request.user)
     except LayerPublishFailed as exc:

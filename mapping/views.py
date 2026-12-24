@@ -1,12 +1,13 @@
+from auth.access import REVIEWER_ROLES, can_review_edits, portal_api
 from config.api_errors import client_message, json_api_error
+from config.http import json_object
 from config.ui_strings import t
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse, Http404
 from django.views.decorators.http import require_http_methods
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.csrf import csrf_exempt
 from django.contrib.gis.geos import GEOSGeometry, MultiLineString, LineString
 from django.db import connections
+from django.db.models import F
 from django.utils import timezone
 from decimal import Decimal
 import json
@@ -35,9 +36,7 @@ from .approval_api import (
 from .edit_list_query import (
     apply_my_edits_filters,
     apply_review_history_filters,
-    filter_editor_submissions,
 )
-from .presentation import has_my_edits_access, user_edits_apply_immediately, user_is_manager
 from .pending_road_locks import (
     find_pending_edit_for_riyadh_road,
     find_pending_new_road_same_path,
@@ -92,6 +91,9 @@ RIYADH_REMOTE_FIELD_KEYS = frozenset(
 )
 ARABIC_CHAR_PATTERN = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
 LATIN_CHAR_PATTERN = re.compile(r"[A-Za-z]")
+
+
+reviewer_api = portal_api(*REVIEWER_ROLES)
 
 
 def _lang(request) -> str:
@@ -269,7 +271,7 @@ def riyadh_roads_map_sync(request):
     return response
 
 
-@login_required
+@portal_api()
 @require_http_methods(["GET"])
 def riyadh_road_search(request):
     """
@@ -643,9 +645,8 @@ def _validate_line_geojson_for_edit(geometry) -> None:
             raise ValueError("Degenerate road geometry.")
 
 
-@login_required
+@portal_api()
 @require_http_methods(["POST"])
-@csrf_exempt
 def save_line_edit_request(request):
     """
     Save a road edit (submit to approval queue or apply immediately).
@@ -654,15 +655,16 @@ def save_line_edit_request(request):
 
     Managers and system admins: apply immediately to the remote network.
 
-    Editors: submit to the manager approval queue when review is required.
+    Editors: submit to the approval queue when review is required.
 
     All roles: Riyadh ``road_closure`` changes apply immediately on the remote DB
-    (no manager approval). Approval-queue rows are created only when geometry,
+    (no approval). Approval-queue rows are created only when geometry,
     relations, extra fields, or other attribute drift still require review.
     """
     try:
-        data = json.loads(request.body.decode("utf-8"))
-
+        data = json_object(request)
+        if data is None:
+            return json_api_error(request, status=400, message_key="toast_invalid_json")
         if "geometry" not in data:
             return JsonResponse(
                 {
@@ -672,7 +674,7 @@ def save_line_edit_request(request):
                 status=400,
             )
 
-        applies_immediately = user_edits_apply_immediately(request.user)
+        applies_immediately = can_review_edits(request.user)
 
         # Normalize road closure and Riyadh road metadata from payload
         raw_road_closure = data.get("road_closure", 0)
@@ -1289,21 +1291,13 @@ def _apply_delete_to_base_network(edit_request):
     road.delete(using="riyadh_roads")
 
 
-@login_required
+@portal_api()
 @require_http_methods(["POST"])
-@csrf_exempt
 def create_delete_request(request):
     """Create a delete request for a RiyadhRoad (remote base network)."""
-    try:
-        data = json.loads(request.body.decode("utf-8"))
-    except json.JSONDecodeError:
-        return JsonResponse(
-            {
-                "success": False,
-                "message": _msg(request, "toast_invalid_json"),
-            },
-            status=400,
-        )
+    data = json_object(request)
+    if data is None:
+        return json_api_error(request, status=400, message_key="toast_invalid_json")
 
     target_type = data.get("target_type")
     target_gid = data.get("target_id")
@@ -1328,7 +1322,7 @@ def create_delete_request(request):
             status=400,
         )
 
-    applies_immediately = user_edits_apply_immediately(request.user)
+    applies_immediately = can_review_edits(request.user)
 
     # Resolve target and capture a geometry snapshot for review.
     is_riyadh_road = False
@@ -1440,18 +1434,9 @@ def create_delete_request(request):
     return JsonResponse(payload)
 
 
-@login_required
+@portal_api(permission="my_edits")
 def list_my_edit_requests(request):
     """Return the current user's road edit submission history."""
-    if not has_my_edits_access(request.user):
-        return JsonResponse(
-            {
-                "success": False,
-                "message": _msg(request, "msg_me_no_permission"),
-            },
-            status=403,
-        )
-
     try:
         qs = (
             LineEditRequest.objects.filter(requester=request.user)
@@ -1481,25 +1466,14 @@ def list_my_edit_requests(request):
         )
 
 
-@login_required
+@reviewer_api
 def list_manager_review_history(request):
-    """Return approved/rejected editor submissions for manager review history."""
-    if not user_is_manager(request.user):
-        return JsonResponse(
-            {
-                "success": False,
-                "message": _msg(request, "msg_rh_managers_only"),
-            },
-            status=403,
-        )
-
+    """Return submissions that a reviewer approved or rejected."""
     try:
         qs = (
-            filter_editor_submissions(
-                LineEditRequest.objects.filter(
-                    status__in=["approved", "rejected"],
-                )
-            )
+            LineEditRequest.objects.filter(status__in=["approved", "rejected"])
+            # Reviewers' own edits apply immediately and were never up for review.
+            .exclude(reviewed_by=F("requester"))
             .select_related("requester")
             .order_by("-reviewed_at", "-created_at")
         )
@@ -1528,7 +1502,7 @@ def list_manager_review_history(request):
         )
 
 
-@login_required
+@portal_api()
 @require_http_methods(["GET"])
 def list_pending_road_locks(request):
     """
@@ -1549,21 +1523,13 @@ def list_pending_road_locks(request):
         )
 
 
-@login_required
+@reviewer_api
 @require_http_methods(["GET"])
 def list_pending_requests(request):
-    """Return pending editor submissions for the manager approval queue."""
-    if not user_is_manager(request.user):
-        return JsonResponse({
-            'success': False,
-            'message': _msg(request, 'msg_approval_managers_only'),
-        }, status=403)
-    
+    """Return every submission that waits for a reviewer."""
     try:
         requests = (
-            filter_editor_submissions(
-                LineEditRequest.objects.filter(status="pending")
-            )
+            LineEditRequest.objects.filter(status="pending")
             .select_related("requester", "requester__profile")
             .order_by("-created_at")
         )
@@ -1612,15 +1578,9 @@ def list_pending_requests(request):
         )
 
 
-@login_required
+@reviewer_api
 def get_edit_request_details(request, request_id):
-    """Return full details of a single item in the manager approval queue."""
-    if not user_is_manager(request.user):
-        return JsonResponse({
-            'success': False,
-            'message': _msg(request, 'msg_approval_managers_only'),
-        }, status=403)
-    
+    """Return full details of a single item in the approval queue."""
     try:
         try:
             edit_request = get_object_or_404(LineEditRequest, id=request_id)
@@ -1671,17 +1631,10 @@ def get_edit_request_details(request, request_id):
         )
 
 
-@login_required
+@reviewer_api
 @require_http_methods(["POST"])
-@csrf_exempt
 def approve_edit_request(request, request_id):
-    """Approve a pending road edit in the manager approval queue."""
-    if not user_is_manager(request.user):
-        return JsonResponse({
-            'success': False,
-            'message': _msg(request, 'msg_approve_managers_only'),
-        }, status=403)
-    
+    """Approve a pending road edit in the approval queue."""
     try:
         edit_request = get_object_or_404(LineEditRequest, id=request_id, status="pending")
         remote_road_id = None
@@ -1786,15 +1739,9 @@ def approve_edit_request(request, request_id):
 
 def _parse_rejection_payload(request) -> tuple[str | None, JsonResponse | None]:
     """Return (reason, error_response). Empty reason is valid when no_reason is true."""
-    try:
-        raw = request.body.decode("utf-8") if request.body else "{}"
-        data = json.loads(raw or "{}")
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
+    data = json_object(request) or {}
     no_reason = bool(data.get("no_reason"))
-    reason = (data.get("reason") or "").strip()
+    reason = str(data.get("reason") or "").strip()
     if not no_reason and not reason:
         return None, JsonResponse(
             {
@@ -1806,17 +1753,10 @@ def _parse_rejection_payload(request) -> tuple[str | None, JsonResponse | None]:
     return ("" if no_reason else reason), None
 
 
-@login_required
+@reviewer_api
 @require_http_methods(["POST"])
-@csrf_exempt
 def reject_edit_request(request, request_id):
-    """Reject a pending road edit in the manager approval queue."""
-    if not user_is_manager(request.user):
-        return JsonResponse({
-            'success': False,
-            'message': _msg(request, 'msg_reject_managers_only'),
-        }, status=403)
-
+    """Reject a pending road edit in the approval queue."""
     reason, err = _parse_rejection_payload(request)
     if err is not None:
         return err
@@ -1852,7 +1792,7 @@ def reject_edit_request(request, request_id):
         )
 
 
-@login_required
+@portal_api()
 @require_http_methods(["GET"])
 def list_editor_outcome_notifications(request):
     """Unread approve/reject outcomes for the signed-in editor's header bell."""
@@ -1869,9 +1809,8 @@ def list_editor_outcome_notifications(request):
     return JsonResponse({"success": True, "notifications": items, "count": len(items)})
 
 
-@login_required
+@portal_api()
 @require_http_methods(["POST"])
-@csrf_exempt
 def mark_editor_outcome_notification_read(request, request_id):
     """Mark one approve/reject outcome as read for the requesting editor."""
     edit_request = get_object_or_404(
@@ -1886,7 +1825,7 @@ def mark_editor_outcome_notification_read(request, request_id):
     return JsonResponse({"success": True})
 
 
-@login_required
+@portal_api()
 @require_http_methods(["GET"])
 def get_riyadh_road_details(request, road_gid):  # URL segment; value is tile network `id`
     """

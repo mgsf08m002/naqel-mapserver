@@ -144,11 +144,7 @@
             encodeURIComponent(query) +
             '&limit=' +
             String(SEARCH_LIMIT);
-        var resp = await fetch(url, {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-        });
+        var resp = await window.apiFetch(url);
         var data = null;
         try {
             data = await resp.json();

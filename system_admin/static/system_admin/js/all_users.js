@@ -147,7 +147,7 @@
             elements.emptyState?.classList.add('is-hidden');
             elements.usersList?.classList.add('is-hidden');
 
-            const response = await fetch('/system-admin/api/users/');
+            const response = await window.apiFetch('/system-admin/api/users/');
             const data = await response.json().catch(function() { return null; });
             if (!response.ok || !data) {
                 showError(t('all_users_load_failed', "Couldn't load users. Try again."));
@@ -355,9 +355,6 @@
         }
         if (user.role === 'editor') {
             return t('role_editor', 'Editor');
-        }
-        if (user.role === 'viewer') {
-            return t('role_viewer', 'Viewer');
         }
         return t('not_assigned', 'Not assigned');
     }

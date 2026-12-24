@@ -574,11 +574,7 @@
         if (loadPromise) {
             return loadPromise;
         }
-        loadPromise = fetch(API_URL, {
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-        })
+        loadPromise = window.apiFetch(API_URL, { background: true })
             .then(function (resp) {
                 return resp.json().then(function (data) {
                     return { ok: resp.ok, data: data };

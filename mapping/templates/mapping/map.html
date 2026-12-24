@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@watergis/maplibre-gl-terradraw@1.0.1/dist/maplibre-gl-terradraw.css"/>
 <link rel="stylesheet" href="{% static 'mapping/css/line-styles.css' %}?v={{ asset_v }}"/>
 <link rel="stylesheet" href="{% static 'mapping/css/clear-selection-toolbar.css' %}?v={{ asset_v }}"/>
-{% if portal_namespace == 'manager' %}
+{% if can_review_edits %}
 <link rel="stylesheet" href="{% static 'mapping/css/approval-requests.css' %}?v={{ asset_v }}"/>
 {% endif %}
 <script src="https://cdn.jsdelivr.net/npm/@watergis/maplibre-gl-terradraw@1.0.1/dist/maplibre-gl-terradraw.umd.js"></script>
@@ -35,7 +35,7 @@
         <div
             id="map"
             class="w-full h-full"
-            data-is-authenticated="{% if request.user.is_authenticated %}true{% else %}false{% endif %}"
+            data-is-authenticated="true"
             data-closure-icon-url="{% static 'mapping/images/road-closure-no-entry.svg' %}"
             {% if maptiler_api_key %}data-maptiler-api-key="{{ maptiler_api_key }}"{% endif %}
             {% if riyadh_roads_tile_url %}data-riyadh-roads-tile-url="{{ riyadh_roads_tile_url }}"{% endif %}
@@ -69,7 +69,7 @@
 <script src="{% static 'mapping/js/map-edit-undo.js' %}?v={{ asset_v }}"></script>
 <script src="{% static 'mapping/js/save-line-edit.js' %}?v={{ asset_v }}"></script>
 <script src="{% static 'mapping/js/pending-road-locks.js' %}?v={{ asset_v }}"></script>
-{% if portal_namespace == 'manager' %}
+{% if can_review_edits %}
 <script src="{% static 'mapping/js/approval-requests.js' %}?v={{ asset_v }}"></script>
 {% endif %}
 <script src="{% static 'mapping/js/map-clear-selection.js' %}?v={{ asset_v }}"></script>
