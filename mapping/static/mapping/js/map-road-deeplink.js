@@ -14,20 +14,7 @@
         }
     }
 
-    function getMap() {
-        var map = global.geotrakMaplibreMap;
-        return map && typeof map.once === 'function' ? map : null;
-    }
-
     async function openRoadFromUrl(roadId) {
-        if (!roadId) {
-            return;
-        }
-        var map = getMap();
-        if (!map) {
-            return;
-        }
-
         var resp = await window.apiFetch(ROAD_DETAILS_URL + encodeURIComponent(String(roadId)) + '/');
         var data = await resp.json();
         if (!resp.ok || !data || !data.success || !data.road) {
@@ -57,43 +44,13 @@
         await global.openRiyadhRoadById(roadId, { enterEditMode: false });
     }
 
-    function initRoadDeeplink() {
+    // Opening a road also needs the scripts that come after this one.
+    document.addEventListener('DOMContentLoaded', function () {
         var roadId = getRoadIdFromQuery();
-        if (!roadId) {
-            return;
+        if (roadId) {
+            global.geotrakMapLoaded.then(function () {
+                return openRoadFromUrl(roadId);
+            });
         }
-
-        var map = getMap();
-        if (!map) {
-            var attempts = 0;
-            var timer = setInterval(function () {
-                attempts += 1;
-                map = getMap();
-                if (map || attempts > 40) {
-                    clearInterval(timer);
-                    if (map) {
-                        runWhenLoaded(map, roadId);
-                    }
-                }
-            }, 250);
-            return;
-        }
-        runWhenLoaded(map, roadId);
-    }
-
-    function runWhenLoaded(map, roadId) {
-        if (map.loaded && map.loaded()) {
-            openRoadFromUrl(roadId);
-            return;
-        }
-        map.once('load', function () {
-            openRoadFromUrl(roadId);
-        });
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initRoadDeeplink);
-    } else {
-        initRoadDeeplink();
-    }
-})(typeof window !== 'undefined' ? window : this);
+    });
+})(window);

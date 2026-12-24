@@ -611,16 +611,10 @@
         }
         mapHooked = true;
 
-        function onMapReady() {
+        global.geotrakMapLoaded.then(function () {
             syncMapLayers();
             refresh();
-        }
-
-        if (map.loaded && map.loaded()) {
-            onMapReady();
-        } else {
-            map.once('load', onMapReady);
-        }
+        });
 
         map.on('style.load', function () {
             syncMapLayers();

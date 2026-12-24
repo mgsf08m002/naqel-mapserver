@@ -199,6 +199,14 @@ const map = new maplibregl.Map({
 /** MapLibre instance for other scripts. Do not use `window.map` - the #map div id shadows it. */
 window.geotrakMaplibreMap = map;
 
+/**
+ * Settles once the map has loaded. 'load' fires only once and can come before a later script has
+ * arrived, and map.loaded() is also false while tiles load, so scripts wait for this instead.
+ */
+window.geotrakMapLoaded = new Promise((resolve) => {
+    map.once('load', () => resolve(map));
+});
+
 function setBasemapVisibility(targetId) {
     if (!map || !targetId) return;
 
